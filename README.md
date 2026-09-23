@@ -6,6 +6,7 @@
 ![MediaPipe Vision](https://img.shields.io/badge/Vision-MediaPipe%20Hands%20%26%20Pose-blue?style=for-the-badge)
 ![ML Modality Models](https://img.shields.io/badge/ML-Calibrated%20Scoring%20Models-purple?style=for-the-badge)
 ![Fusion Architecture](https://img.shields.io/badge/Fusion-Confidence--Aware%20Squared-emerald?style=for-the-badge)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/bhalakshvairagkar-sudo/Parkinson-s-Screening-and-Progress-Monitoring-System)
 
 ---
 
@@ -186,6 +187,29 @@ python research/models/voice_features_uci.py
 # Run Kaggle Spiral Drawing benchmark classifier
 python research/models/spiral_features.py
 ```
+
+---
+
+## 🌐 Live Deployment on Render
+
+This project is pre-configured for free static site deployment on **[Render](https://render.com/)**:
+
+### Option 1: One-Click Deploy
+Click the button below to automatically initialize the static site blueprint:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/bhalakshvairagkar-sudo/Parkinson-s-Screening-and-Progress-Monitoring-System)
+
+### Option 2: Manual Dashboard Setup
+1. Log in to [dashboard.render.com](https://dashboard.render.com/).
+2. Click **New +** > **Static Site**.
+3. Connect your GitHub repository: `Parkinson-s-Screening-and-Progress-Monitoring-System`.
+4. Configure settings:
+   - **Name**: `parkinsons-screening-system`
+   - **Branch**: `main`
+   - **Build Command**: `npm install && npm run build`
+   - **Publish Directory**: `dist`
+5. Click **Create Static Site**.
+6. Render will automatically issue a free SSL certificate (`https://*.onrender.com`), enabling full webcam and microphone browser permissions.
 
 ---
 

@@ -212,7 +212,7 @@ export const ScreeningReportGenerator: React.FC<ScreeningReportGeneratorProps> =
     (assessment.researchNotes || '').toLowerCase().includes('synthetic');
 
   return (
-    <div className="max-w-4xl mx-auto p-4 sm:p-6 space-y-6">
+    <div className="w-full max-w-5xl mx-auto p-2 sm:p-5 space-y-4 sm:space-y-6">
       {/* Top Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#0e1a2b] border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm print:hidden">
         <div className="flex items-center gap-2">
@@ -248,7 +248,7 @@ export const ScreeningReportGenerator: React.FC<ScreeningReportGeneratorProps> =
       )}
 
       {/* Printable Report Document Sheet */}
-      <div className="bg-white dark:bg-[#0b1524] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-md dark:shadow-2xl space-y-7 text-[#102438] dark:text-slate-100 print:border-none print:shadow-none print:p-2 print:bg-white print:text-black">
+      <div className="bg-white dark:bg-[#0b1524] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-7 shadow-md dark:shadow-2xl space-y-5 sm:space-y-7 text-[#102438] dark:text-slate-100 print:border-none print:shadow-none print:p-2 print:bg-white print:text-black">
         {/* Header Block */}
         <div className="border-b border-slate-200 dark:border-slate-800 print:border-slate-300 pb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>

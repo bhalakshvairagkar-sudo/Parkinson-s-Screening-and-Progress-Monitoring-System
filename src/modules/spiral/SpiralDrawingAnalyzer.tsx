@@ -389,7 +389,7 @@ export const SpiralDrawingAnalyzer: React.FC<SpiralDrawingAnalyzerProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center my-auto">
         {/* Left: Canvas */}
         <div className="flex flex-col items-center w-full">
-          <div className="relative w-full max-w-[235px] xl:max-w-[295px] aspect-square mx-auto rounded-2xl border-2 border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50 dark:bg-slate-950 shadow-inner">
+          <div className="relative w-full max-w-[clamp(220px,36dvh,380px)] aspect-square mx-auto rounded-2xl border-2 border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50 dark:bg-slate-950 shadow-inner">
             <canvas
               ref={canvasRef}
               width={CANVAS_WIDTH}

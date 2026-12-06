@@ -35,11 +35,15 @@ describe('Responsive Viewport, Orientation & Device Optimization Helpers', () =>
         hardwareConcurrency: 2,
         viewportClass: 'mobile',
         orientation: 'portrait',
+        isCompactHeight: true,
+        viewportWidth: 812,
+        viewportHeight: 375,
       });
       assert.equal(fakeDocEl.dataset.reducedMotion, 'true');
       assert.equal(fakeDocEl.dataset.lowPower, 'true');
       assert.equal(fakeDocEl.dataset.viewport, 'mobile');
       assert.equal(fakeDocEl.dataset.orientation, 'portrait');
+      assert.equal(fakeDocEl.dataset.compactHeight, 'true');
     } finally {
       if (prevDoc) Object.defineProperty(globalThis, 'document', prevDoc);
       else delete (globalThis as Record<string, unknown>).document;

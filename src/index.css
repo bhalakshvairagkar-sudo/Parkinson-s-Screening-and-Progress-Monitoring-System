@@ -7,6 +7,20 @@
     max-width: 100%;
     overflow-x: clip;
     -webkit-text-size-adjust: 100%;
+    font-size: clamp(13.5px, 0.35vw + 12px, 16.5px);
+  }
+
+  /* Fluid device-proportional scaling combined with user accessibility size */
+  html[data-text-size="normal"] {
+    font-size: clamp(13.5px, 0.35vw + 12px, 16.5px) !important;
+  }
+
+  html[data-text-size="large"] {
+    font-size: clamp(15px, 0.4vw + 13.5px, 18.2px) !important;
+  }
+
+  html[data-text-size="extra_large"] {
+    font-size: clamp(16.5px, 0.45vw + 14.8px, 19.8px) !important;
   }
 
   body {
@@ -36,6 +50,15 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Hide scrollbars inside horizontal pill rails while preserving touch scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Safe-area helpers for notched phones and mobile navigation bars */
@@ -85,6 +108,16 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 
 .animate-pulse-subtle {
   animation: pulse-subtle 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Compact scale adjustments when rotated into landscape phone height */
+@media (max-height: 540px) and (orientation: landscape) {
+  html[data-text-size="normal"] {
+    font-size: clamp(12.5px, 0.3vw + 11px, 14.5px) !important;
+  }
+  .landscape-hide {
+    display: none !important;
+  }
 }
 
 /* Reduce animation and heavy blur overhead for reduced-motion or low-end devices */

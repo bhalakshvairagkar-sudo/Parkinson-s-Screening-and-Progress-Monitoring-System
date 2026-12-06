@@ -98,15 +98,15 @@ export const TaskDirectionGuide: React.FC<TaskDirectionGuideProps> = ({
         )}
       </div>
 
-      {/* Main Single-Screen 2-Column Guide Body */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-center my-auto py-2">
+      {/* Main Single-Screen 2-Column Guide Body (side-by-side on tablets, landscape phones & desktops) */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-5 items-center my-auto py-2">
         {/* Left: Visual Direction Card */}
-        <div className="lg:col-span-6 space-y-2">
+        <div className="md:col-span-5 lg:col-span-6 space-y-2">
           <div className="bg-[#0c1624] rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-md overflow-hidden flex items-center justify-center p-1.5">
             <img
               src={img.src}
               alt={img.alt}
-              className="w-full h-36 sm:h-44 lg:h-[210px] xl:h-[240px] max-h-[28dvh] object-contain rounded-lg"
+              className="w-full h-[clamp(155px,30dvh,360px)] object-contain rounded-lg"
               loading="eager"
             />
           </div>
@@ -129,7 +129,7 @@ export const TaskDirectionGuide: React.FC<TaskDirectionGuideProps> = ({
         </div>
 
         {/* Right: Step-by-Step Protocol + Large Proceed Button */}
-        <div className="lg:col-span-6 flex flex-col justify-between space-y-2.5 sm:space-y-3">
+        <div className="md:col-span-7 lg:col-span-6 flex flex-col justify-between space-y-2.5 sm:space-y-3">
           <div className="bg-[#F4F7FA] dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#1B7890] dark:text-teal-400">

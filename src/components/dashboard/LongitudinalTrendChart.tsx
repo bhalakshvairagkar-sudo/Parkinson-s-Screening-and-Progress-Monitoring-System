@@ -137,7 +137,7 @@ export const LongitudinalTrendChart: React.FC<LongitudinalTrendChartProps> = ({
         <div className="bg-[#F4F7FA] dark:bg-[#09121e] rounded-xl border border-slate-200 dark:border-slate-800/80 p-3">
           <svg
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            className="w-full h-auto overflow-visible"
+            className="w-full h-auto max-h-[clamp(140px,28dvh,280px)] overflow-visible"
             role="img"
             aria-label="Longitudinal Multimodal Pattern Score trend chart"
           >

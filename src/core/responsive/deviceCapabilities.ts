@@ -8,6 +8,9 @@ export interface DeviceCapabilityProfile {
   hardwareConcurrency: number | null;
   viewportClass: 'mobile' | 'tablet' | 'desktop';
   orientation: 'portrait' | 'landscape';
+  isCompactHeight: boolean;
+  viewportWidth: number;
+  viewportHeight: number;
 }
 
 export function classifyViewportWidth(widthPx: number): 'mobile' | 'tablet' | 'desktop' {
@@ -60,16 +63,21 @@ export function detectDeviceCapabilities(): DeviceCapabilityProfile {
     hardwareConcurrency: cores,
     viewportClass: classifyViewportWidth(width),
     orientation: width >= height ? 'landscape' : 'portrait',
+    isCompactHeight: height <= 560,
+    viewportWidth: width,
+    viewportHeight: height,
   };
 }
 
 export function applyDeviceOptimizationAttributes(profile: DeviceCapabilityProfile): void {
   try {
     if (typeof document !== 'undefined' && document.documentElement) {
-      document.documentElement.dataset.reducedMotion = profile.reducedMotion ? 'true' : 'false';
-      document.documentElement.dataset.lowPower = profile.lowPowerDevice ? 'true' : 'false';
-      document.documentElement.dataset.viewport = profile.viewportClass;
-      document.documentElement.dataset.orientation = profile.orientation;
+      const el = document.documentElement;
+      el.dataset.reducedMotion = profile.reducedMotion ? 'true' : 'false';
+      el.dataset.lowPower = profile.lowPowerDevice ? 'true' : 'false';
+      el.dataset.viewport = profile.viewportClass;
+      el.dataset.orientation = profile.orientation;
+      el.dataset.compactHeight = profile.isCompactHeight ? 'true' : 'false';
     }
   } catch {
     // ignore DOM errors in Node

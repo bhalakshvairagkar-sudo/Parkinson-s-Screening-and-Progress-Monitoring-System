@@ -539,9 +539,9 @@ export const GaitAnalyzer: React.FC<GaitAnalyzerProps> = ({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-center my-auto">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-center my-auto">
         {/* Left: Video Canvas OR Biomechanical Skeleton Replay Arena (6 cols) */}
-        <div className="lg:col-span-6 relative bg-[#0c1624] rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:p-3 flex flex-col items-center justify-center min-h-[190px] max-h-[235px] xl:max-h-[285px] shadow-inner">
+        <div className="md:col-span-6 relative bg-[#0c1624] rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:p-3 flex flex-col items-center justify-center w-full min-h-[clamp(185px,35dvh,420px)] shadow-inner">
           {/* Toggle between Video Feed & Kinematic Replay when analyzedSamples exist */}
           {analyzedSamples.length > 0 && (videoPreviewUrl || method === 'live_webcam') && (
             <div className="w-full flex items-center justify-end gap-1.5 mb-3">
@@ -737,7 +737,7 @@ export const GaitAnalyzer: React.FC<GaitAnalyzerProps> = ({
         </div>
 
         {/* Right: Kinematics Telemetry, Arm Symmetry & Step Oscillation (6 cols) */}
-        <div className="lg:col-span-6 flex flex-col justify-between space-y-2.5">
+        <div className="md:col-span-6 flex flex-col justify-between space-y-2.5">
           <div className="space-y-2.5">
             <div className="bg-[#F4F7FA] dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
               <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">

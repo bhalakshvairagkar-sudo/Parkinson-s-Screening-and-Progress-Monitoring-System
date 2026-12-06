@@ -519,9 +519,9 @@ export const HandTremorAnalyzer: React.FC<HandTremorAnalyzerProps> = ({
       </div>
 
       {/* Main Content Area */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-center my-auto">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-center my-auto">
         {/* Left: Optical Hand Tracking Viewport (6 cols) */}
-        <div className="lg:col-span-6 relative bg-[#0c1624] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col items-center justify-center aspect-[4/3] w-full max-h-[225px] xl:max-h-[285px] min-h-[180px] shadow-inner">
+        <div className="md:col-span-6 relative bg-[#0c1624] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col items-center justify-center w-full h-[clamp(185px,36dvh,420px)] shadow-inner">
           <video
             ref={videoRef}
             playsInline
@@ -602,7 +602,7 @@ export const HandTremorAnalyzer: React.FC<HandTremorAnalyzerProps> = ({
         </div>
 
         {/* Right: Oscilloscope, FFT Spectrum & Biomarkers (6 cols) */}
-        <div className="lg:col-span-6 flex flex-col justify-between space-y-2.5">
+        <div className="md:col-span-6 flex flex-col justify-between space-y-2.5">
           <div className="space-y-2.5">
             {/* Oscilloscope & Spectrum Card */}
             <div className="bg-[#F4F7FA] dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">

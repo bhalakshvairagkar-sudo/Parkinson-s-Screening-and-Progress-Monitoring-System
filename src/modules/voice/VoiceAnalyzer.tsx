@@ -436,7 +436,7 @@ export const VoiceAnalyzer: React.FC<VoiceAnalyzerProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 items-center my-auto">
         {/* Left: Audio Recording Arena */}
-        <div className="bg-[#F4F7FA] dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col items-center justify-center min-h-[200px] sm:min-h-[250px] text-center">
+        <div className="bg-[#F4F7FA] dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col items-center justify-center min-h-[clamp(175px,32dvh,360px)] text-center">
           <div className="relative mb-6">
             <div
               className={`w-24 h-24 rounded-full flex items-center justify-center transition-all ${

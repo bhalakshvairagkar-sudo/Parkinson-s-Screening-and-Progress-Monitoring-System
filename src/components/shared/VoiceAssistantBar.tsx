@@ -16,6 +16,7 @@ import { LANGUAGE_OPTIONS } from '../../core/i18n/translations';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useVoiceAssistant } from '../../core/speech/useVoiceAssistant';
 import type { SpeechSpeed } from '../../core/speech/voicePreferences';
+import { useDeviceLayout } from '../../core/responsive/useDeviceLayout';
 
 interface VoiceAssistantBarProps {
   onSpeakCurrentScreen: () => void;
@@ -44,6 +45,8 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
     repeat,
   } = useVoiceAssistant();
   const activeVoiceLang = preferences.voiceLanguage ?? language;
+  const device = useDeviceLayout();
+  const isCompactBar = device.viewportClass === 'mobile' || device.isCompactHeight;
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
 
   if (!preferences.enabled) return null;
@@ -117,15 +120,17 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
             </button>
           )}
 
-          {/* Compact mobile toggle for Voice Settings (< md) */}
+          {/* Compact mobile / landscape toggle for Voice Settings */}
           <button
             type="button"
             onClick={() => setMobileSettingsOpen((v) => !v)}
             aria-expanded={mobileSettingsOpen}
-            className="md:hidden min-h-[40px] px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[#102438] dark:text-slate-200 flex items-center gap-1 cursor-pointer"
+            className={`${
+              isCompactBar ? 'flex' : 'md:hidden flex'
+            } min-h-[32px] px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[#102438] dark:text-slate-200 items-center gap-1 cursor-pointer`}
             title={t.voiceAssist.voiceLabel}
           >
-            <SlidersHorizontal className="w-4 h-4 text-[#1B7890] dark:text-teal-400" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#1B7890] dark:text-teal-400" />
           </button>
 
           {lastHeardTranscript && preferences.listeningEnabled && (
@@ -135,11 +140,15 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
           )}
         </div>
 
-        {/* Right: Personalized Voice (Collapsible on mobile, always expanded on md+) */}
+        {/* Right: Personalized Voice (Collapsible on mobile or compact landscape height) */}
         <div
           className={`${
-            mobileSettingsOpen ? 'flex w-full pt-1.5 border-t border-teal-200/70 dark:border-slate-800' : 'hidden'
-          } md:flex flex-wrap items-center gap-1.5 sm:gap-2`}
+            mobileSettingsOpen
+              ? 'flex w-full pt-1.5 border-t border-teal-200/70 dark:border-slate-800'
+              : isCompactBar
+              ? 'hidden'
+              : 'hidden md:flex'
+          } flex-wrap items-center gap-1.5 sm:gap-2`}
         >
           {/* Voice Language Picker */}
           <div className="flex items-center gap-0.5 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700">

@@ -141,9 +141,9 @@ export const HomeHub: React.FC<HomeHubProps> = ({
       </div>
 
       {/* Middle: Primary Action Bar + 3 Easy Steps */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
         {/* Big Clear Action Buttons (7 cols) */}
-        <div className="lg:col-span-7 bg-white dark:bg-[#0e1a2b] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-2.5">
+        <div className="md:col-span-7 bg-white dark:bg-[#0e1a2b] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-2.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button
               type="button"
@@ -208,7 +208,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
 
         {/* Easy 3-Step Guide (5 cols) */}
-        <div className="lg:col-span-5 bg-white dark:bg-[#0e1a2b] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-center space-y-2">
+        <div className="md:col-span-5 bg-white dark:bg-[#0e1a2b] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-center space-y-2">
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#1B7890] dark:text-teal-400">
             {t.home.howItWorksTitle}
           </h2>

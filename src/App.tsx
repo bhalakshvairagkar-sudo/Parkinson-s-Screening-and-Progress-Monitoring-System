@@ -46,10 +46,7 @@ import { getLongitudinalSummaries, loadAllSessionAssessments, saveSessionAssessm
 import { createIntelligencePlatform } from './adapters/futureUI/hooks';
 import { buildScoreGuidanceFromAssessment } from './core/guidance/scoreGuidanceEngine';
 import { applyThemeMode, getInitialThemeMode, ThemeMode } from './core/theme/theme';
-import {
-  applyDeviceOptimizationAttributes,
-  detectDeviceCapabilities,
-} from './core/responsive/deviceCapabilities';
+import { useDeviceLayout } from './core/responsive/useDeviceLayout';
 import { LanguageProvider } from './core/i18n/LanguageContext';
 import { useTranslation } from './core/i18n/useTranslation';
 import { formatTemplate } from './core/i18n/translations';
@@ -73,6 +70,8 @@ function AppShell() {
   const platform = useMemo(() => createIntelligencePlatform(), []);
   const { language, t } = useTranslation();
   const { preferences: voicePrefs, speak } = useVoiceAssistant();
+  const device = useDeviceLayout();
+  const needsBottomNavClearance = device.viewportClass === 'mobile' || device.isCompactHeight;
 
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => getInitialThemeMode());
   const [authUser, setAuthUser] = useState<UserProfileRecord | null>(() => getCurrentAuthUser());
@@ -173,19 +172,6 @@ function AppShell() {
   useEffect(() => {
     applyTextSizeScale(textSize);
   }, [textSize]);
-
-  useEffect(() => {
-    const syncCapabilities = () => {
-      applyDeviceOptimizationAttributes(detectDeviceCapabilities());
-    };
-    syncCapabilities();
-    window.addEventListener('resize', syncCapabilities);
-    window.addEventListener('orientationchange', syncCapabilities);
-    return () => {
-      window.removeEventListener('resize', syncCapabilities);
-      window.removeEventListener('orientationchange', syncCapabilities);
-    };
-  }, []);
 
   const handleToggleTheme = () => {
     setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -715,7 +701,11 @@ function AppShell() {
       )}
 
       {/* Body Content */}
-      <main className="flex-1 w-full max-w-[1680px] mx-auto px-2.5 sm:px-5 lg:px-6 py-1.5 sm:py-2 pb-20 md:pb-2 flex flex-col">
+      <main
+        className={`flex-1 w-full max-w-[1680px] mx-auto px-2.5 sm:px-5 lg:px-6 py-1.5 sm:py-2 flex flex-col ${
+          needsBottomNavClearance ? 'pb-18' : 'md:pb-2 pb-18'
+        }`}
+      >
         {/* Consent Gate Guard if user revoked consent */}
         {!activeConsent && (
           <div className="mb-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-600/40 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -770,7 +760,7 @@ function AppShell() {
             {/* Single-Row 5-Check Switcher + Inline Skip / Next */}
             <div className="bg-white dark:bg-[#0e1a2b] px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-1.5">
               <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5">
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 flex-1 w-full">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5 flex-1 w-full">
                   {testTabs.map((tab, idx) => {
                     const modRes = modalityResults[tab.id];
                     const isCompleted = modRes !== undefined;
@@ -781,7 +771,7 @@ function AppShell() {
                         key={tab.id}
                         type="button"
                         onClick={() => handleSelectTest(tab.id)}
-                        className={`min-h-[34px] px-2.5 py-1 rounded-lg text-left transition-all border cursor-pointer flex items-center justify-between gap-1.5 ${
+                        className={`min-h-[34px] shrink-0 sm:shrink px-2.5 py-1 rounded-lg text-left transition-all border cursor-pointer flex items-center justify-between gap-1.5 ${
                           isActive
                             ? 'bg-teal-50/90 dark:bg-[#102438] border-[#1B7890] dark:border-[#20A6A0]/60 shadow-xs'
                             : 'bg-[#F4F7FA] dark:bg-[#09121e]/70 border-slate-200/80 dark:border-slate-800/60 hover:border-slate-300 dark:hover:border-slate-700'

@@ -45,12 +45,18 @@ export function extractSpiralFeatures(
   idealCoeffA: number = 8.0,
   includeAdvancedLDLJ: boolean = true
 ): SpiralFeatures {
-  const n = points.length;
+  const validPoints = points.filter(
+    (p) =>
+      Number.isFinite(p.x) &&
+      Number.isFinite(p.y) &&
+      Number.isFinite(p.timestampMs)
+  );
+  const n = validPoints.length;
   if (n < 20) {
     return {
       radialErrorMeanPx: 0,
       radialErrorRmsPx: 0,
-      pathLengthRatio: 1.0,
+      pathLengthRatio: 0,
       velocityVariability: 0,
       highFreqPerturbationScore: 0,
       drawingDurationSeconds: 0,
@@ -58,7 +64,7 @@ export function extractSpiralFeatures(
     };
   }
 
-  const durationMs = points[n - 1].timestampMs - points[0].timestampMs;
+  const durationMs = Math.max(0, validPoints[n - 1].timestampMs - validPoints[0].timestampMs);
   const drawingDurationSeconds = Number((durationMs / 1000).toFixed(2));
 
   // 1. Convert to Polar Coordinates (r_i, theta_i) with continuous unwrapped angle
@@ -69,8 +75,8 @@ export function extractSpiralFeatures(
   let unwrappedTheta = 0;
 
   for (let i = 0; i < n; i++) {
-    const dx = points[i].x - centerX;
-    const dy = points[i].y - centerY;
+    const dx = validPoints[i].x - centerX;
+    const dy = validPoints[i].y - centerY;
     const r = Math.sqrt(dx * dx + dy * dy);
     let theta = Math.atan2(dy, dx);
     if (theta < 0) theta += 2 * Math.PI;
@@ -104,12 +110,12 @@ export function extractSpiralFeatures(
   let drawnPathLength = 0;
   const speeds: number[] = [];
   for (let i = 1; i < n; i++) {
-    const dx = points[i].x - points[i - 1].x;
-    const dy = points[i].y - points[i - 1].y;
+    const dx = validPoints[i].x - validPoints[i - 1].x;
+    const dy = validPoints[i].y - validPoints[i - 1].y;
     const dist = Math.sqrt(dx * dx + dy * dy);
     drawnPathLength += dist;
 
-    const dt = Math.max(1, points[i].timestampMs - points[i - 1].timestampMs);
+    const dt = Math.max(1, validPoints[i].timestampMs - validPoints[i - 1].timestampMs);
     speeds.push(dist / dt);
   }
 
@@ -148,8 +154,8 @@ export function extractSpiralFeatures(
       const durationSec = durationMs / 1000;
       let jerkSquaredIntegral = 0;
       for (let i = 2; i < speeds.length; i++) {
-        const dt1 = (points[i].timestampMs - points[i - 1].timestampMs) / 1000 || 0.016;
-        const dt2 = (points[i - 1].timestampMs - points[i - 2].timestampMs) / 1000 || 0.016;
+        const dt1 = (validPoints[i].timestampMs - validPoints[i - 1].timestampMs) / 1000 || 0.016;
+        const dt2 = (validPoints[i - 1].timestampMs - validPoints[i - 2].timestampMs) / 1000 || 0.016;
         const accel1 = (speeds[i] - speeds[i - 1]) / dt1;
         const accel0 = (speeds[i - 1] - speeds[i - 2]) / dt2;
         const jerk = (accel1 - accel0) / ((dt1 + dt2) / 2 || 0.016);
@@ -184,7 +190,11 @@ export function extractSpiralFeatures(
 export function extractFingerTappingFeatures(
   distances: { distance: number; timestampMs: number }[]
 ): FingerTappingFeatures {
-  const n = distances.length;
+  const cleanDistances = distances
+    .filter((d) => Number.isFinite(d.distance) && Number.isFinite(d.timestampMs) && d.distance >= 0)
+    .slice()
+    .sort((a, b) => a.timestampMs - b.timestampMs);
+  const n = cleanDistances.length;
   if (n < 15) {
     return {
       cadenceTapsPerSec: 0,
@@ -197,7 +207,7 @@ export function extractFingerTappingFeatures(
     };
   }
 
-  const durationSec = (distances[n - 1].timestampMs - distances[0].timestampMs) / 1000;
+  const durationSec = Math.max(0, (cleanDistances[n - 1].timestampMs - cleanDistances[0].timestampMs) / 1000);
 
   // 1. Peak & Valley Detection (Opening and Contact phases)
   // Contact occurs when distance dips near local minimum, opening reaches peak
@@ -208,10 +218,10 @@ export function extractFingerTappingFeatures(
   // Simple windowed extremum search
   const win = 3;
   for (let i = win; i < n - win; i++) {
-    const cur = distances[i].distance;
+    const cur = cleanDistances[i].distance;
     let isPeak = true;
     for (let k = -win; k <= win; k++) {
-      if (k !== 0 && distances[i + k].distance >= cur) {
+      if (k !== 0 && cleanDistances[i + k].distance >= cur) {
         isPeak = false;
         break;
       }
@@ -220,9 +230,9 @@ export function extractFingerTappingFeatures(
     if (isPeak && cur > 15) { // minimum threshold to prevent jitter peaks
       // Prevent duplicate peaks within 120ms
       const lastT = peakTimestamps[peakTimestamps.length - 1] || 0;
-      if (distances[i].timestampMs - lastT > 120) {
+      if (cleanDistances[i].timestampMs - lastT > 120) {
         peakAmplitudes.push(cur);
-        peakTimestamps.push(distances[i].timestampMs);
+        peakTimestamps.push(cleanDistances[i].timestampMs);
       }
     }
   }

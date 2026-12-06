@@ -109,7 +109,8 @@ export function extractAcousticFeatures(
   audioData: Float32Array,
   sampleRate: number
 ): VoiceFeatures {
-  const duration = audioData.length / sampleRate;
+  const safeSampleRate = Number.isFinite(sampleRate) && sampleRate >= 8000 ? sampleRate : 44100;
+  const duration = audioData.length / safeSampleRate;
   if (duration < 0.8) {
     return {
       f0MeanHz: 0,
@@ -127,21 +128,18 @@ export function extractAcousticFeatures(
     };
   }
 
-  // 1. Calculate clipping & peak levels
+  // 1. Calculate clipping levels
   let clipCount = 0;
-  let totalEnergy = 0;
   for (let i = 0; i < audioData.length; i++) {
-    const absVal = Math.abs(audioData[i]);
+    const absVal = Math.abs(Number.isFinite(audioData[i]) ? audioData[i] : 0);
     if (absVal >= 0.98) clipCount++;
-    totalEnergy += absVal * absVal;
   }
   const clippingRatio = clipCount / audioData.length;
-  const rmsOverall = Math.sqrt(totalEnergy / audioData.length);
 
   // 2. Frame-based Pitch & Amplitude Extraction
   // Frame size: 40ms, 50% overlap (hop = 20ms)
-  const frameSize = Math.floor(sampleRate * 0.04);
-  const hopSize = Math.floor(sampleRate * 0.02);
+  const frameSize = Math.floor(safeSampleRate * 0.04);
+  const hopSize = Math.floor(safeSampleRate * 0.02);
   const totalFrames = Math.floor((audioData.length - frameSize) / hopSize);
 
   const pitches: number[] = [];
@@ -171,7 +169,7 @@ export function extractAcousticFeatures(
       continue;
     }
 
-    const { pitchHz, harmonicity } = estimateFramePitchYIN(frame, sampleRate);
+    const { pitchHz, harmonicity } = estimateFramePitchYIN(frame, safeSampleRate);
 
     if (pitchHz > 65 && pitchHz < 500 && harmonicity > 0.45) {
       pitches.push(pitchHz);
@@ -256,10 +254,10 @@ export function extractAcousticFeatures(
   for (let f = 0; f < totalFrames; f++) {
     const start = f * hopSize;
     const frame = audioData.subarray(start, start + frameSize);
-    const { pitchHz } = estimateFramePitchYIN(frame, sampleRate);
+    const { pitchHz } = estimateFramePitchYIN(frame, safeSampleRate);
 
     if (pitchHz >= 65 && pitchHz <= 500) {
-      const tau = Math.round(sampleRate / pitchHz);
+      const tau = Math.round(safeSampleRate / pitchHz);
       if (tau > 0 && tau < frame.length / 2) {
         let sumProd = 0;
         let sumSq1 = 0;

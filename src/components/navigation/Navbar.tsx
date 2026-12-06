@@ -1,7 +1,32 @@
-import React from 'react';
-import { Activity, LayoutDashboard, FileText, Sliders, ShieldAlert, User, FlaskConical } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Activity,
+  LayoutDashboard,
+  FileText,
+  ShieldAlert,
+  User,
+  FlaskConical,
+  ShieldCheck,
+  Server,
+  Sun,
+  Moon,
+  Home,
+  HelpCircle,
+  Globe,
+  Volume2,
+  VolumeX,
+  LogOut,
+  Menu,
+  X,
+} from 'lucide-react';
+import type { ConsentRecord } from '../../core/types';
+import type { ThemeMode } from '../../core/theme/theme';
+import { LANGUAGE_OPTIONS } from '../../core/i18n/translations';
+import { AUTH_TRANSLATIONS } from '../../core/i18n/authTranslations';
+import { useTranslation } from '../../core/i18n/useTranslation';
+import { useVoiceAssistant } from '../../core/speech/useVoiceAssistant';
 
-export type AppTab = 'test_battery' | 'dashboard' | 'report';
+export type AppTab = 'home' | 'test_battery' | 'dashboard' | 'report';
 export type ViewMode = 'user' | 'reviewer';
 
 interface NavbarProps {
@@ -10,6 +35,14 @@ interface NavbarProps {
   viewMode: ViewMode;
   onViewModeToggle: () => void;
   completedTestsCount: number;
+  activeConsent?: ConsentRecord | null;
+  onOpenConsent?: () => void;
+  onOpenHelp: () => void;
+  pythonServiceStatus?: 'checking' | 'online' | 'offline';
+  themeMode: ThemeMode;
+  onThemeToggle: () => void;
+  userName?: string | null;
+  onSignOut?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -18,103 +51,377 @@ export const Navbar: React.FC<NavbarProps> = ({
   viewMode,
   onViewModeToggle,
   completedTestsCount,
+  activeConsent,
+  onOpenConsent,
+  onOpenHelp,
+  pythonServiceStatus = 'offline',
+  themeMode,
+  onThemeToggle,
+  userName = null,
+  onSignOut,
 }) => {
+  const { language, setLanguage, t } = useTranslation();
+  const at = AUTH_TRANSLATIONS[language];
+  const { preferences: voicePrefs, setEnabled: setVoiceEnabled } = useVoiceAssistant();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navItems: Array<{
+    id: AppTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: string;
+  }> = [
+    { id: 'home', label: t.nav.home, icon: <Home className="w-4 h-4" /> },
+    {
+      id: 'test_battery',
+      label: t.nav.checks,
+      icon: <Activity className="w-4 h-4" />,
+      badge: `${completedTestsCount}/5`,
+    },
+    { id: 'dashboard', label: t.nav.progress, icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'report', label: t.nav.report, icon: <FileText className="w-4 h-4" /> },
+  ];
+
+  const handleMobileTabClick = (tab: AppTab) => {
+    setMobileMenuOpen(false);
+    onTabChange(tab);
+  };
+
   return (
-    <header className="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        {/* Brand */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-600/20">
-            <Activity className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-bold text-slate-100 tracking-tight">NeuroScreen</span>
-              <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                Research v1.1
-              </span>
+    <>
+      <header className="sticky top-0 z-40 bg-[#102438] text-slate-100 backdrop-blur-md border-b border-slate-700/70 shadow-sm safe-pt">
+        <div className="w-full max-w-[1680px] mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2">
+          {/* Brand clickable to Home */}
+          <button
+            type="button"
+            onClick={() => handleMobileTabClick('home')}
+            className="flex items-center gap-2 sm:gap-2.5 text-left hover:opacity-90 transition-opacity cursor-pointer min-w-0"
+          >
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-[#1B7890] to-[#20A6A0] flex items-center justify-center text-white shadow-md shadow-teal-950/40 shrink-0">
+              <Activity className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <p className="text-[11px] text-slate-400 hidden sm:block">
-              Multimodal Parkinsonian Pattern Screening & Monitoring
-            </p>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-white tracking-tight truncate">
+                {t.appName}
+              </div>
+            </div>
+          </button>
+
+          {/* Desktop/Tablet Navigation Tabs (Hidden on < md, moved to Mobile Bottom Bar) */}
+          <nav
+            aria-label="Primary sections"
+            className="hidden md:flex items-center gap-1 bg-[#091523] p-1 rounded-xl border border-slate-700/70 shrink-0"
+          >
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onTabChange(item.id)}
+                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  activeTab === item.id
+                    ? 'bg-[#1B7890] text-white shadow'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+                {item.badge && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-900/90 text-teal-200 tabular-nums">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+
+          {/* Right Controls: Always-visible Language & Voice + Desktop extras + Mobile Collapsible Menu */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Persistent Language Switcher */}
+            <div
+              className="flex items-center gap-0.5 bg-[#091523] p-1 rounded-xl border border-slate-700/70"
+              role="group"
+              aria-label={t.nav.languageLabel}
+            >
+              <Globe className="w-3.5 h-3.5 text-teal-300 mx-1 hidden sm:block" />
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  onClick={() => setLanguage(opt.code)}
+                  className={`min-h-[32px] px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                    language === opt.code
+                      ? 'bg-[#1B7890] text-white'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+                  }`}
+                  title={opt.nativeLabel}
+                >
+                  {opt.shortCode}
+                </button>
+              ))}
+            </div>
+
+            {/* Voice Assistance Toggle */}
+            <button
+              type="button"
+              onClick={() => setVoiceEnabled(!voicePrefs.enabled)}
+              className={`min-h-[40px] flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                voicePrefs.enabled
+                  ? 'bg-[#1B7890] border-teal-400/50 text-white'
+                  : 'bg-[#091523] border-slate-700/70 text-slate-300 hover:text-white'
+              }`}
+              title={t.voiceAssist.barTitle}
+              aria-label={t.voiceAssist.toggleButton}
+            >
+              {voicePrefs.enabled ? (
+                <Volume2 className="w-4 h-4 text-teal-200" />
+              ) : (
+                <VolumeX className="w-4 h-4 text-slate-400" />
+              )}
+              <span className="hidden lg:inline">{t.voiceAssist.toggleButton}</span>
+            </button>
+
+            {/* Desktop Help, Theme, View Toggle & Account */}
+            <div className="hidden md:flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onOpenHelp}
+                className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/40 text-teal-100 transition-colors cursor-pointer"
+              >
+                <HelpCircle className="w-4 h-4 text-teal-300" />
+                <span>{t.nav.help}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onThemeToggle}
+                aria-label={themeMode === 'dark' ? t.nav.bright : t.nav.dark}
+                className="min-h-[40px] flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#091523] border border-slate-700/70 hover:border-teal-400/60 text-slate-100 transition-colors cursor-pointer"
+              >
+                {themeMode === 'dark' ? (
+                  <>
+                    <Sun className="w-4 h-4 text-amber-300" />
+                    <span className="hidden xl:inline">{t.nav.bright}</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-4 h-4 text-teal-300" />
+                    <span className="hidden xl:inline">{t.nav.dark}</span>
+                  </>
+                )}
+              </button>
+
+              {viewMode === 'reviewer' && (
+                <>
+                  {onOpenConsent && (
+                    <button
+                      type="button"
+                      onClick={onOpenConsent}
+                      className="hidden xl:flex min-h-[40px] items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-medium bg-[#091523] border border-slate-700/70 hover:border-teal-500/50 text-slate-200 transition-colors cursor-pointer"
+                    >
+                      <ShieldCheck
+                        className={`w-3.5 h-3.5 ${activeConsent ? 'text-teal-400' : 'text-amber-400'}`}
+                      />
+                      <span>{t.nav.privacy}</span>
+                    </button>
+                  )}
+
+                  <div className="hidden xl:flex min-h-[40px] items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] bg-[#091523] border border-slate-700/70 text-slate-300">
+                    <Server className="w-3 h-3" />
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        pythonServiceStatus === 'online'
+                          ? 'bg-emerald-400'
+                          : pythonServiceStatus === 'checking'
+                          ? 'bg-amber-400 animate-pulse'
+                          : 'bg-slate-400'
+                      }`}
+                    />
+                    <span className="font-mono">{pythonServiceStatus === 'online' ? 'API On' : 'Local'}</span>
+                  </div>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={onViewModeToggle}
+                className="min-h-[40px] flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#091523] border border-slate-700/70 hover:border-teal-400/50 transition-colors cursor-pointer"
+                title="Switch between everyday Simple View and detailed Research View"
+              >
+                {viewMode === 'user' ? (
+                  <>
+                    <User className="w-4 h-4 text-teal-400" />
+                    <span className="hidden lg:inline text-slate-100">{t.nav.simpleView}</span>
+                  </>
+                ) : (
+                  <>
+                    <FlaskConical className="w-4 h-4 text-teal-300" />
+                    <span className="hidden lg:inline text-teal-300">{t.nav.researchView}</span>
+                  </>
+                )}
+              </button>
+
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="min-h-[40px] flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#091523] border border-slate-700/70 hover:border-amber-400/60 text-slate-200 transition-colors cursor-pointer"
+                  title={userName ? `${userName} — ${at.signOutBtn}` : at.signOutBtn}
+                >
+                  <LogOut className="w-3.5 h-3.5 text-amber-300" />
+                  <span className="hidden xl:inline">{at.signOutBtn}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Collapsible Mobile Menu Button (< md) */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-expanded={mobileMenuOpen}
+              aria-label="Menu"
+              className="md:hidden min-h-[40px] min-w-[40px] px-2.5 py-2 rounded-xl bg-[#091523] border border-slate-700/80 text-slate-100 flex items-center justify-center cursor-pointer"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
         </div>
 
-        {/* Tab Navigation */}
-        <nav className="flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
-          <button
-            onClick={() => onTabChange('test_battery')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-all ${
-              activeTab === 'test_battery'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5" />
-            <span>Test Battery</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300">
-              {completedTestsCount}/5
-            </span>
-          </button>
-
-          <button
-            onClick={() => onTabChange('dashboard')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-all ${
-              activeTab === 'dashboard'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <LayoutDashboard className="w-3.5 h-3.5" />
-            <span>Longitudinal Dashboard</span>
-          </button>
-
-          <button
-            onClick={() => onTabChange('report')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-all ${
-              activeTab === 'report'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Screening Report</span>
-          </button>
-        </nav>
-
-        {/* Dual-View Toggle (User View vs Research / Reviewer View) */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onViewModeToggle}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 border border-slate-800 hover:border-slate-700 transition-colors"
-            title="Toggle between User View and Research / Reviewer View"
-          >
-            {viewMode === 'user' ? (
-              <>
-                <User className="w-3.5 h-3.5 text-indigo-400" />
-                <span className="text-slate-300">User View</span>
-                <span className="text-[10px] text-slate-500 font-mono">(Switch to Research)</span>
-              </>
-            ) : (
-              <>
-                <FlaskConical className="w-3.5 h-3.5 text-purple-400" />
-                <span className="text-purple-300 font-semibold">Research / Reviewer View</span>
-                <span className="text-[10px] text-slate-500 font-mono">(Switch to User)</span>
-              </>
+        {/* Collapsible Mobile Drawer Menu */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-slate-700/80 bg-[#0b1929] px-3 py-3 space-y-2.5">
+            {userName && (
+              <div className="text-xs font-semibold text-teal-300 px-1 truncate">
+                {userName}
+              </div>
             )}
-          </button>
-        </div>
-      </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenHelp();
+                }}
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-teal-600/25 border border-teal-400/40 text-teal-100 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <HelpCircle className="w-4 h-4 text-teal-300" />
+                <span>{t.nav.help}</span>
+              </button>
 
-      {/* Prominent Non-Diagnostic Ethical Disclaimer Strip */}
-      <div className="bg-amber-950/40 border-t border-b border-amber-900/40 px-4 py-1 text-center">
-        <p className="text-[11px] text-amber-300/90 flex items-center justify-center gap-1.5">
-          <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          <span>
-            <strong>Non-Diagnostic Research Notice:</strong> For investigational screening and longitudinal pattern tracking only. Not a medical diagnostic device.
-          </span>
-        </p>
-      </div>
-    </header>
+              <button
+                type="button"
+                onClick={() => {
+                  onThemeToggle();
+                  setMobileMenuOpen(false);
+                }}
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-[#091523] border border-slate-700 text-slate-100 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {themeMode === 'dark' ? (
+                  <>
+                    <Sun className="w-4 h-4 text-amber-300" />
+                    <span>{t.nav.bright}</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-4 h-4 text-teal-300" />
+                    <span>{t.nav.dark}</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onViewModeToggle();
+                  setMobileMenuOpen(false);
+                }}
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-[#091523] border border-slate-700 text-slate-100 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {viewMode === 'user' ? (
+                  <>
+                    <User className="w-4 h-4 text-teal-400" />
+                    <span>{t.nav.simpleView}</span>
+                  </>
+                ) : (
+                  <>
+                    <FlaskConical className="w-4 h-4 text-teal-300" />
+                    <span>{t.nav.researchView}</span>
+                  </>
+                )}
+              </button>
+
+              {onOpenConsent && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenConsent();
+                  }}
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[#091523] border border-slate-700 text-slate-100 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <ShieldCheck
+                    className={`w-4 h-4 ${activeConsent ? 'text-teal-400' : 'text-amber-400'}`}
+                  />
+                  <span className="truncate">{t.nav.privacy}</span>
+                </button>
+              )}
+
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onSignOut();
+                  }}
+                  className="col-span-2 min-h-[44px] px-3 py-2 rounded-xl bg-[#091523] border border-slate-700 text-amber-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4 text-amber-300" />
+                  <span>{at.signOutBtn}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Prominent Everyday Disclaimer Strip */}
+        <div className="bg-amber-50 dark:bg-amber-950/45 border-t border-amber-200 dark:border-amber-900/40 px-3 sm:px-4 py-0.5 text-center">
+          <p className="text-[10px] text-amber-900 dark:text-amber-200/90 flex items-center justify-center gap-1.5 font-medium truncate">
+            <ShieldAlert className="w-3 h-3 text-amber-700 dark:text-amber-400 shrink-0" />
+            <span className="truncate">{t.disclaimer}</span>
+          </p>
+        </div>
+      </header>
+
+      {/* Fixed Thumb-Friendly Mobile Bottom Navigation Bar (< md) */}
+      <nav
+        aria-label="Mobile sections"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#102438]/95 backdrop-blur-md border-t border-slate-700/80 safe-pb shadow-lg"
+      >
+        <div className="grid grid-cols-4 gap-1 px-1.5 py-1.5">
+          {navItems.map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleMobileTabClick(item.id)}
+                className={`relative min-h-[52px] px-1 py-1.5 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#1B7890] text-white shadow-xs'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                }`}
+              >
+                {item.icon}
+                <span className="truncate max-w-full px-1">{item.label}</span>
+                {item.badge && (
+                  <span className="absolute top-1 right-1.5 text-[9px] px-1 rounded-full bg-slate-950/85 text-teal-200 tabular-nums">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </>
   );
 };

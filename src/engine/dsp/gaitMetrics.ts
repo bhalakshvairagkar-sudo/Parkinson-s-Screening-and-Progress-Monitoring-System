@@ -47,12 +47,20 @@ export interface GaitFeatures {
 }
 
 export function extractGaitFeatures(samples: GaitFrameSample[]): GaitFeatures {
-  const n = samples.length;
+  const cleanSamples = samples.filter(
+    (s) =>
+      Number.isFinite(s.timestampMs) &&
+      Number.isFinite(s.leftAnkle?.x) &&
+      Number.isFinite(s.leftAnkle?.y) &&
+      Number.isFinite(s.rightAnkle?.x) &&
+      Number.isFinite(s.rightAnkle?.y)
+  );
+  const n = cleanSamples.length;
   if (n < 20) {
     return {
       cadenceStepsPerMin: 0,
       strideTimeVariabilityPercent: 0,
-      bilateralStepSymmetryRatio: 1.0,
+      bilateralStepSymmetryRatio: 0,
       postureStoopAngleDeg: 0,
       armSwingAsymmetryIndexPercent: 0,
       leftArmSwingAmplitude: 0,
@@ -63,12 +71,12 @@ export function extractGaitFeatures(samples: GaitFrameSample[]): GaitFeatures {
     };
   }
 
-  const durationSec = (samples[n - 1].timestampMs - samples[0].timestampMs) / 1000;
+  const durationSec = Math.max(0, (cleanSamples[n - 1].timestampMs - cleanSamples[0].timestampMs) / 1000);
 
   // 1. Landmark Visibility Tracking (Confidence Gating factor)
   let visibleFrames = 0;
   for (let i = 0; i < n; i++) {
-    const s = samples[i];
+    const s = cleanSamples[i];
     const avgVis =
       ((s.leftAnkle.visibility ?? 1) +
         (s.rightAnkle.visibility ?? 1) +
@@ -84,7 +92,7 @@ export function extractGaitFeatures(samples: GaitFrameSample[]): GaitFeatures {
   const rightArmDisplacements: number[] = [];
 
   for (let i = 0; i < n; i++) {
-    const s = samples[i];
+    const s = cleanSamples[i];
     const leftDist = Math.hypot(s.leftWrist.x - s.leftHip.x, s.leftWrist.y - s.leftHip.y);
     const rightDist = Math.hypot(s.rightWrist.x - s.rightHip.x, s.rightWrist.y - s.rightHip.y);
     leftArmDisplacements.push(leftDist);
@@ -106,7 +114,7 @@ export function extractGaitFeatures(samples: GaitFrameSample[]): GaitFeatures {
   // Angle of torso vector (mid-hip to mid-shoulder) relative to vertical (0, -1)
   const stoopAngles: number[] = [];
   for (let i = 0; i < n; i++) {
-    const s = samples[i];
+    const s = cleanSamples[i];
     const midShoulderX = (s.leftShoulder.x + s.rightShoulder.x) / 2;
     const midShoulderY = (s.leftShoulder.y + s.rightShoulder.y) / 2;
     const midHipX = (s.leftHip.x + s.rightHip.x) / 2;
@@ -126,7 +134,7 @@ export function extractGaitFeatures(samples: GaitFrameSample[]): GaitFeatures {
   // Compute Euclidean distance between ankles over time (peaks represent maximum step separation)
   const ankleSeparation: number[] = [];
   for (let i = 0; i < n; i++) {
-    const s = samples[i];
+    const s = cleanSamples[i];
     const dist = Math.hypot(s.leftAnkle.x - s.rightAnkle.x, s.leftAnkle.y - s.rightAnkle.y);
     ankleSeparation.push(dist);
   }
@@ -141,8 +149,8 @@ export function extractGaitFeatures(samples: GaitFrameSample[]): GaitFeatures {
       ankleSeparation[i] > 0.05
     ) {
       const lastT = stepTimestamps[stepTimestamps.length - 1] || 0;
-      if (samples[i].timestampMs - lastT > 300) { // minimum 300ms between steps
-        stepTimestamps.push(samples[i].timestampMs);
+      if (cleanSamples[i].timestampMs - lastT > 300) { // minimum 300ms between steps
+        stepTimestamps.push(cleanSamples[i].timestampMs);
         stepAmplitudes.push(ankleSeparation[i]);
       }
     }

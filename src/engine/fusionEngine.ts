@@ -20,6 +20,7 @@ import {
 } from '../types';
 import { computeFusionWeights } from './confidenceGating';
 import { generateFeatureAttributions } from './xaiEngine';
+import { fuseModalitiesV2 } from '../core/fusion/fusionEngineV2.ts';
 
 export const FUSION_VERSION = '1.1.0';
 export const ALGORITHM_VERSION = '1.1.0';
@@ -71,6 +72,22 @@ export function fuseAssessments(
     voice: modalityResults.voice?.score ?? 0,
   };
 
+  // Delegate core reliability/validation check via V2 engine (keeps 1-modality progressive preview intact)
+  const v2Bundle = fuseModalitiesV2(
+    activeModalities.map((id) => ({
+      modality: id,
+      score: modalityResults[id]!.score,
+      confidence: modalityResults[id]!.confidence,
+      qualityScore: modalityResults[id]!.confidence,
+      qualityStatus: modalityResults[id]!.quality_status,
+    })),
+    { primaryStrategy: selectedMethod, minimumEligibleModalities: 1 }
+  );
+
+  const eligibleModalities = (v2Bundle.primary.includedModalities as TestId[]).length > 0
+    ? (v2Bundle.primary.includedModalities as TestId[])
+    : activeModalities;
+
   // 1. Compute scores across the 3 fusion strategies
   const methods: FusionMethod[] = ['equal', 'linear_confidence', 'squared_confidence'];
   const baselineComparisons: FusionComparison[] = [];
@@ -82,18 +99,18 @@ export function fuseAssessments(
   };
 
   const calculatedWeights: Record<FusionMethod, Record<TestId, number>> = {
-    equal: computeFusionWeights(confidences, activeModalities, 'equal'),
-    linear_confidence: computeFusionWeights(confidences, activeModalities, 'linear_confidence'),
-    squared_confidence: computeFusionWeights(confidences, activeModalities, 'squared_confidence'),
+    equal: computeFusionWeights(confidences, eligibleModalities, 'equal'),
+    linear_confidence: computeFusionWeights(confidences, eligibleModalities, 'linear_confidence'),
+    squared_confidence: computeFusionWeights(confidences, eligibleModalities, 'squared_confidence'),
   };
 
   for (const m of methods) {
     const w = calculatedWeights[m];
     let totalS = 0;
-    for (const testId of activeModalities) {
+    for (const testId of eligibleModalities) {
       totalS += (w[testId] || 0) * (scores[testId] || 0);
     }
-    const finalS = Math.round(Math.max(0, Math.min(100, totalS)));
+    const finalS = v2Bundle.abstained ? 0 : Math.round(Math.max(0, Math.min(100, totalS)));
     calculatedScores[m] = finalS;
 
     let formulaStr = '';

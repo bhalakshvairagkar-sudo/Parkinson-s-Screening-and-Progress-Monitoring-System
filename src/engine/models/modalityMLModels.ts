@@ -8,8 +8,6 @@
  * - Model 2 (Proposed Multimodal System): Calibrated ML modality scores + Confidence-Aware Multimodal Fusion (w_i proportional to C_i^2)
  */
 
-import { TestId } from '../../types';
-
 export type ScoringEngineMode = 'ml_calibrated' | 'heuristic_baseline';
 
 export interface MLModelPrediction {

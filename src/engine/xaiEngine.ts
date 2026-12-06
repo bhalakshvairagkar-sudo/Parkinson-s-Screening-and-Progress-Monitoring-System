@@ -190,7 +190,7 @@ const FEATURE_CATALOG: FeatureMeta[] = [
 export function generateFeatureAttributions(
   modalityResults: Partial<Record<TestId, TestResult>>,
   activeWeights: Record<TestId, number>,
-  overallPatternScore: number
+  _overallPatternScore: number
 ): FeatureAttribution[] {
   const attributions: FeatureAttribution[] = [];
 

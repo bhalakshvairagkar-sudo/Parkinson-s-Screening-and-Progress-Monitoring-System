@@ -1,6 +1,7 @@
 # AI-Based Multimodal Parkinsonian Pattern Screening & Monitoring System
 
-> **Research-oriented multimodal screening and longitudinal pattern monitoring for Parkinsonian motor and vocal features.**
+> **Research-oriented multimodal screening and longitudinal pattern monitoring for Parkinsonian motor and vocal features.**  
+> **Phase 1 V2 Logic Infrastructure Ready:** Standardized digital biomarkers, central session engine, hardened fusion & reliability gating, personal baseline analytics, longitudinal trends, privacy/RBAC governance, PostgreSQL schema, and optional Python FastAPI research service.
 
 ![NeuroScreen System](https://img.shields.io/badge/System-NeuroScreen%20Research%20Platform-indigo?style=for-the-badge)
 ![MediaPipe Vision](https://img.shields.io/badge/Vision-MediaPipe%20Hands%20%26%20Pose-blue?style=for-the-badge)
@@ -175,18 +176,34 @@ npm run build
 
 Then open your browser to: **`http://localhost:5173/`**
 
-### 2. Python Research Suite (`research/`)
+### 2. Python FastAPI Research Service (`python-service/`) & Research Suite (`research/`)
 
 ```powershell
-# Run the 3-stage fusion ablation study & SHAP TreeExplainer analysis
+# Optional FastAPI research API (frontend works offline without it)
+cd python-service
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# Automated Python research & API test suite
+python -m pytest python-service/tests -v
+
+# Automated TypeScript DSP, fusion, session, baseline & governance tests
+npm test
+
+# Legacy research ablation & modality scripts
 python research/fusion_ablation_study.py
-
-# Run Oxford Voice (UCI) benchmark classifier
 python research/models/voice_features_uci.py
-
-# Run Kaggle Spiral Drawing benchmark classifier
 python research/models/spiral_features.py
 ```
+
+### 3. V2 Architecture & Contract Docs (`docs/`)
+- [`docs/CURRENT_ARCHITECTURE.md`](docs/CURRENT_ARCHITECTURE.md) — Baseline architectural audit & verified technical limitations
+- [`docs/EXISTING_FEATURE_INVENTORY.md`](docs/EXISTING_FEATURE_INVENTORY.md) — Complete module and 21+4 biomarker inventory
+- [`docs/V2_IMPLEMENTATION_PLAN.md`](docs/V2_IMPLEMENTATION_PLAN.md) — Logic-first Phase 1 roadmap
+- [`docs/API_CONTRACTS.md`](docs/API_CONTRACTS.md) — Frontend TypeScript services & Python FastAPI contracts
+- [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md) — Standardized `DigitalBiomarker` contract & bounds
+- [`docs/UI_INTEGRATION_GUIDE.md`](docs/UI_INTEGRATION_GUIDE.md) — Guide for connecting future Google Stitch UI components
+- [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) — Verified automated test, lint, and build gates
+- [`database/README.md`](database/README.md) — PostgreSQL schema (`001_initial_schema.sql`) & SQLAlchemy 2.x models (`database/models.py`)
 
 ---
 

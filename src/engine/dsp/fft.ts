@@ -111,7 +111,10 @@ export function extractTremorSpectralFeatures(
   displacements: number[],
   sampleRate: number = 30
 ): TremorSpectralFeatures {
-  if (displacements.length < 16) {
+  const cleanDisplacements = displacements.filter((v) => typeof v === 'number' && Number.isFinite(v));
+  const safeSampleRate = Number.isFinite(sampleRate) && sampleRate > 1 ? sampleRate : 30;
+
+  if (cleanDisplacements.length < 16) {
     return {
       dominantFrequencyHz: 0,
       dominantAmplitude: 0,
@@ -125,23 +128,23 @@ export function extractTremorSpectralFeatures(
   }
 
   // Detrend signal (remove linear drift and DC offset)
-  const n = displacements.length;
+  const n = cleanDisplacements.length;
   let sumX = 0;
   let sumY = 0;
   let sumXY = 0;
   let sumX2 = 0;
   for (let i = 0; i < n; i++) {
     sumX += i;
-    sumY += displacements[i];
-    sumXY += i * displacements[i];
+    sumY += cleanDisplacements[i];
+    sumXY += i * cleanDisplacements[i];
     sumX2 += i * i;
   }
   const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX || 1);
   const intercept = (sumY - slope * sumX) / n;
 
-  const detrended = displacements.map((val, i) => val - (slope * i + intercept));
+  const detrended = cleanDisplacements.map((val, i) => val - (slope * i + intercept));
 
-  const { frequencies, magnitudes } = computeFFT(detrended, sampleRate);
+  const { frequencies, magnitudes } = computeFFT(detrended, safeSampleRate);
 
   // Compute power in bands: 0.5-15 Hz (valid motion range)
   let totalPower = 0;

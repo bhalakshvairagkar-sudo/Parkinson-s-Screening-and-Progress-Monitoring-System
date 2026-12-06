@@ -70,7 +70,7 @@ function getSeededLongitudinalAssessments(): FusedSessionAssessment[] {
   return [
     {
       sessionId: 'SES-003-CURRENT',
-      subjectId: 'SUBJ-RESEARCH-104',
+      subjectId: 'SUBJ-DEMO-104',
       timestamp: new Date(now - DAY_MS * 2).toISOString(),
       patternScore: 48,
       patternBand: 'INTERMEDIATE',
@@ -78,6 +78,7 @@ function getSeededLongitudinalAssessments(): FusedSessionAssessment[] {
       overallConfidence: 0.89,
       fusion_version: '1.1.0',
       systemReliabilityScore: 89,
+      researchNotes: '[SYNTHETIC DEMO SEED] Pre-loaded illustrative profile for demonstration; not real participant data.',
       qualitySummary: { highConfidenceCount: 4, acceptableCount: 1, lowConfidenceCount: 0, invalidCount: 0 },
       modalityWeights: { tremor: 0.23, tapping: 0.25, spiral: 0.18, gait: 0.20, voice: 0.14 },
       modalityResults: {

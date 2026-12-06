@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Activity,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
@@ -388,9 +387,11 @@ export const PreLoginOnboarding: React.FC<PreLoginOnboardingProps> = ({
       <header className="bg-[#102438] text-white border-b border-slate-700/70 px-3 sm:px-6 py-1.5 safe-pt">
         <div className="w-full max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#1B7890] to-[#20A6A0] flex items-center justify-center shadow">
-              <Activity className="w-4 h-4" />
-            </div>
+            <img
+              src="./logo.png"
+              alt="Parkinson's Intelligence"
+              className="w-9 h-9 rounded-xl object-contain shadow-md shrink-0"
+            />
             <div>
               <div className="text-sm font-bold leading-tight">{t.appName}</div>
               <div className="text-[10px] text-slate-300 hidden md:block">{t.appTagline}</div>

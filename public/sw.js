@@ -1,10 +1,12 @@
-const CACHE_NAME = 'parkinsons-intelligence-v2-shell-v2';
+const CACHE_NAME = 'parkinsons-intelligence-v2-shell-v3';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './logo.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/apple-touch-icon.png',
   './guides/tremor-guide.png',
   './guides/tapping-guide.png',
   './guides/spiral-guide.png',

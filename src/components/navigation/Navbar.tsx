@@ -103,9 +103,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => handleMobileTabClick('home')}
             className="flex items-center gap-2 sm:gap-2.5 text-left hover:opacity-90 transition-opacity cursor-pointer min-w-0"
           >
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-[#1B7890] to-[#20A6A0] flex items-center justify-center text-white shadow-md shadow-teal-950/40 shrink-0">
-              <Activity className="w-4 h-4 sm:w-5 sm:h-5" />
-            </div>
+            <img
+              src="./logo.png"
+              alt="Parkinson's Intelligence"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-contain shadow-md shadow-teal-950/40 shrink-0"
+            />
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-bold text-white tracking-tight truncate max-w-[115px] sm:max-w-none">
                 {t.appName}

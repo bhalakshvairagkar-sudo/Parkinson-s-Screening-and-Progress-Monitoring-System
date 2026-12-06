@@ -1,15 +1,15 @@
-const CACHE_NAME = 'parkinsons-intelligence-v2-shell-v1';
+const CACHE_NAME = 'parkinsons-intelligence-v2-shell-v2';
 const PRECACHE_URLS = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/guides/tremor-guide.png',
-  '/guides/tapping-guide.png',
-  '/guides/spiral-guide.png',
-  '/guides/gait-guide.png',
-  '/guides/voice-guide.png',
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './guides/tremor-guide.png',
+  './guides/tapping-guide.png',
+  './guides/spiral-guide.png',
+  './guides/gait-guide.png',
+  './guides/voice-guide.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -41,10 +41,10 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
           return res;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => caches.match('./index.html'))
     );
     return;
   }

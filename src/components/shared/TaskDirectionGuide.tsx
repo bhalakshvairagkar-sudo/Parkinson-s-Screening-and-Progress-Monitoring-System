@@ -6,23 +6,23 @@ import { useVoiceAssistant } from '../../core/speech/useVoiceAssistant';
 
 const GUIDE_IMAGES: Record<CheckModality, { src: string; alt: string }> = {
   tremor: {
-    src: '/guides/tremor-guide.png',
+    src: './guides/tremor-guide.png',
     alt: 'Participant holding open hand steadily inside the camera frame',
   },
   tapping: {
-    src: '/guides/tapping-guide.png',
+    src: './guides/tapping-guide.png',
     alt: 'Close-up hand tapping thumb and index fingertips widely and rapidly',
   },
   spiral: {
-    src: '/guides/spiral-guide.png',
+    src: './guides/spiral-guide.png',
     alt: 'Stylus tracing smoothly from the center dot outward along the dashed spiral',
   },
   gait: {
-    src: '/guides/gait-guide.png',
+    src: './guides/gait-guide.png',
     alt: 'Full-body walking posture captured in side profile with pose landmarks',
   },
   voice: {
-    src: '/guides/voice-guide.png',
+    src: './guides/voice-guide.png',
     alt: 'Participant phonating a steady sustained vowel with acoustic waveform',
   },
 };

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'parkinsons-intelligence-v2-shell-v3';
+const CACHE_NAME = 'parkinsons-intelligence-v2-shell-v4';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -7,6 +7,9 @@ const PRECACHE_URLS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
+  './models/human-brain.glb',
+  './media/home-brain-fallback.webp',
+  './media/home-brain-loop.webm',
   './guides/tremor-guide.png',
   './guides/tapping-guide.png',
   './guides/spiral-guide.png',

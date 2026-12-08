@@ -20,6 +20,7 @@ import { AUTH_TRANSLATIONS } from '../../core/i18n/authTranslations';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import type { TextSizeOption } from '../../core/auth/profileEngine';
 import type { TestId, TestResult } from '../../types';
+import { HomeBrainPreview } from './HomeBrainPreview';
 
 interface HomeHubProps {
   completedResults: Partial<Record<TestId, TestResult>>;
@@ -28,6 +29,7 @@ interface HomeHubProps {
   textSize?: TextSizeOption;
   onChangeTextSize?: (size: TextSizeOption) => void;
   onStartChecks: (modality?: TestId) => void;
+  onExploreBrain3D?: () => void;
   onOpenProgress: () => void;
   onOpenReport: () => void;
   onRunSampleDemo: () => void;
@@ -50,6 +52,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   textSize = 'normal',
   onChangeTextSize,
   onStartChecks,
+  onExploreBrain3D,
   onOpenProgress,
   onOpenReport,
   onRunSampleDemo,
@@ -140,10 +143,10 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
       </div>
 
-      {/* Middle: Primary Action Bar + 3 Easy Steps */}
+      {/* Middle: Primary Action Bar + 3D Animated Brain Preview + 3 Easy Steps */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
-        {/* Big Clear Action Buttons (7 cols) */}
-        <div className="md:col-span-7 bg-white dark:bg-[#0e1a2b] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-2.5">
+        {/* Big Clear Action Buttons */}
+        <div className="md:col-span-7 lg:col-span-5 bg-white dark:bg-[#0e1a2b] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-2.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button
               type="button"
@@ -207,14 +210,23 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           </div>
         </div>
 
-        {/* Easy 3-Step Guide (5 cols) */}
-        <div className="md:col-span-5 bg-white dark:bg-[#0e1a2b] border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-center space-y-2">
+        {/* Realistic 3D Animated Brain (Silent Looping WebM + Mobile Fallback) */}
+        <div className="md:col-span-5 lg:col-span-4 flex flex-col">
+          <HomeBrainPreview
+            onExploreInteractive={
+              onExploreBrain3D ?? (() => onStartChecks('tremor'))
+            }
+          />
+        </div>
+
+        {/* Easy 3-Step Guide */}
+        <div className="md:col-span-12 lg:col-span-3 bg-white dark:bg-[#0e1a2b] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-sm flex flex-col justify-center space-y-2">
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#1B7890] dark:text-teal-400">
             {t.home.howItWorksTitle}
           </h2>
-          <ol className="space-y-2">
+          <ol className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-1 gap-2">
             {t.home.howItWorksSteps.map((step, idx) => (
-              <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-[#102438] dark:text-slate-200 leading-snug">
+              <li key={idx} className="flex items-start gap-2 text-xs text-[#102438] dark:text-slate-200 leading-snug">
                 <span className="w-5 h-5 rounded-full bg-[#1B7890] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                   {idx + 1}
                 </span>

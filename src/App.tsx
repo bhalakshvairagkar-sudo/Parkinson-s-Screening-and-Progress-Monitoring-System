@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { Suspense, useState, useEffect, useMemo, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Activity,
+  Brain,
   Hand,
   PenTool,
   Footprints,
@@ -45,6 +46,7 @@ import { fuseAssessments } from './engine/fusionEngine';
 import { getLongitudinalSummaries, loadAllSessionAssessments, saveSessionAssessment } from './engine/storage';
 import { createIntelligencePlatform } from './adapters/futureUI/hooks';
 import { buildScoreGuidanceFromAssessment } from './core/guidance/scoreGuidanceEngine';
+import { BRAIN_EXPLORER_UI } from './core/brain/brainRegions';
 import { applyThemeMode, getInitialThemeMode, ThemeMode } from './core/theme/theme';
 import { useDeviceLayout } from './core/responsive/useDeviceLayout';
 import { LanguageProvider } from './core/i18n/LanguageContext';
@@ -65,6 +67,12 @@ import type { TextSizeOption, UserProfileRecord } from './core/auth/profileEngin
 
 const DEFAULT_PARTICIPANT_ID = 'PT-LOCAL-001';
 const TEST_ORDER: TestId[] = ['tremor', 'tapping', 'spiral', 'gait', 'voice'];
+
+const InteractiveBrainExplorer = React.lazy(() =>
+  import('./components/assessment/InteractiveBrainExplorer').then((mod) => ({
+    default: mod.InteractiveBrainExplorer,
+  }))
+);
 
 function AppShell() {
   const platform = useMemo(() => createIntelligencePlatform(), []);
@@ -94,6 +102,7 @@ function AppShell() {
     return initialUser !== null && platform.governance.getActiveConsent(initialUser.id) === null;
   });
   const [activeTest, setActiveTest] = useState<TestId>('tremor');
+  const [brainExplorerOpen, setBrainExplorerOpen] = useState<boolean>(false);
   const [checkLayer, setCheckLayer] = useState<'guide' | 'workspace'>(() =>
     getInitialGuidedMode() ? 'guide' : 'workspace'
   );
@@ -119,6 +128,10 @@ function AppShell() {
   );
 
   const handleGoBack = useCallback(() => {
+    if (activeTab === 'test_battery' && brainExplorerOpen) {
+      setBrainExplorerOpen(false);
+      return;
+    }
     if (activeTab === 'test_battery' && checkLayer === 'workspace') {
       setCheckLayer('guide');
       return;
@@ -130,15 +143,28 @@ function AppShell() {
     const previous = tabHistory[tabHistory.length - 1];
     setTabHistory((prev) => prev.slice(0, -1));
     setActiveTab(previous);
-  }, [activeTab, checkLayer, tabHistory]);
+  }, [activeTab, brainExplorerOpen, checkLayer, tabHistory]);
 
   const handleSelectTest = useCallback(
     (testId: TestId) => {
       setActiveTest(testId);
+      setBrainExplorerOpen(false);
       setCheckLayer(guidedMode ? 'guide' : 'workspace');
       setShowSkipPrompt(false);
     },
     [guidedMode]
+  );
+
+  const handleOpenBrainExplorer = useCallback(
+    (requestedTest?: TestId) => {
+      if (requestedTest) {
+        setActiveTest(requestedTest);
+      }
+      setBrainExplorerOpen(true);
+      setShowSkipPrompt(false);
+      navigateToTab('test_battery');
+    },
+    [navigateToTab]
   );
 
   const handleStartChecksFromHome = useCallback(
@@ -148,6 +174,7 @@ function AppShell() {
         TEST_ORDER.find((id) => modalityResults[id] === undefined) ??
         'tremor';
       setActiveTest(target);
+      setBrainExplorerOpen(false);
       setCheckLayer(guidedMode ? 'guide' : 'workspace');
       setShowSkipPrompt(false);
       navigateToTab('test_battery');
@@ -732,6 +759,7 @@ function AppShell() {
             textSize={textSize}
             onChangeTextSize={handleChangeTextSize}
             onStartChecks={handleStartChecksFromHome}
+            onExploreBrain3D={() => handleOpenBrainExplorer()}
             onOpenProgress={() => navigateToTab('dashboard')}
             onOpenReport={() => navigateToTab('report')}
             onRunSampleDemo={handleRunSyntheticBenchmark}
@@ -765,7 +793,7 @@ function AppShell() {
                     const modRes = modalityResults[tab.id];
                     const isCompleted = modRes !== undefined;
                     const isSkipped = activeV2Session?.skippedModalities[tab.id] !== undefined;
-                    const isActive = activeTest === tab.id;
+                    const isActive = !brainExplorerOpen && activeTest === tab.id;
                     return (
                       <button
                         key={tab.id}
@@ -795,6 +823,18 @@ function AppShell() {
 
                 {!showSkipPrompt && (
                   <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                    <button
+                      type="button"
+                      onClick={() => setBrainExplorerOpen((open) => !open)}
+                      className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        brainExplorerOpen
+                          ? 'bg-[#1B7890] text-white border-[#1B7890] shadow-xs'
+                          : 'bg-teal-50 dark:bg-teal-500/15 hover:bg-teal-100 dark:hover:bg-teal-500/25 text-[#1B7890] dark:text-teal-300 border-teal-200 dark:border-teal-500/30'
+                      }`}
+                    >
+                      <Brain className="w-3.5 h-3.5" />
+                      <span>{BRAIN_EXPLORER_UI[language].assessmentTabLabel}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setShowSkipPrompt(true)}
@@ -844,53 +884,72 @@ function AppShell() {
               )}
             </div>
 
-            {/* Active Check Layer (Step 1 Guide -> Step 2 Check Screen) */}
+            {/* Active Check Layer (Interactive 3D Brain Explorer OR Step 1 Guide -> Step 2 Check Screen) */}
             <div className="flex-1 flex flex-col">
-              {activeTest === 'tremor' && (
-                <HandTremorAnalyzer
-                  onComplete={handleTestComplete}
-                  onCancel={() => navigateToTab('home')}
-                  screenLayer={checkLayer}
-                  onScreenLayerChange={setCheckLayer}
-                  showTechnicalDetails={isResearchView}
-                />
-              )}
-              {activeTest === 'tapping' && (
-                <FingerTappingAnalyzer
-                  onComplete={handleTestComplete}
-                  onCancel={() => navigateToTab('home')}
-                  screenLayer={checkLayer}
-                  onScreenLayerChange={setCheckLayer}
-                  showTechnicalDetails={isResearchView}
-                />
-              )}
-              {activeTest === 'spiral' && (
-                <SpiralDrawingAnalyzer
-                  onComplete={handleTestComplete}
-                  onCancel={() => navigateToTab('home')}
-                  themeMode={themeMode}
-                  screenLayer={checkLayer}
-                  onScreenLayerChange={setCheckLayer}
-                  showTechnicalDetails={isResearchView}
-                />
-              )}
-              {activeTest === 'gait' && (
-                <GaitAnalyzer
-                  onComplete={handleTestComplete}
-                  onCancel={() => navigateToTab('home')}
-                  screenLayer={checkLayer}
-                  onScreenLayerChange={setCheckLayer}
-                  showTechnicalDetails={isResearchView}
-                />
-              )}
-              {activeTest === 'voice' && (
-                <VoiceAnalyzer
-                  onComplete={handleTestComplete}
-                  onCancel={() => navigateToTab('home')}
-                  screenLayer={checkLayer}
-                  onScreenLayerChange={setCheckLayer}
-                  showTechnicalDetails={isResearchView}
-                />
+              {brainExplorerOpen ? (
+                <Suspense
+                  fallback={
+                    <div className="flex-1 min-h-[280px] rounded-2xl bg-[#071322] border border-slate-800 flex items-center justify-center text-cyan-200 text-xs font-semibold">
+                      <Brain className="w-5 h-5 mr-2 animate-pulse text-cyan-400" />
+                      <span>{BRAIN_EXPLORER_UI[language].explorerTitle}...</span>
+                    </div>
+                  }
+                >
+                  <InteractiveBrainExplorer
+                    activeModality={activeTest}
+                    onOpenModality={(mod) => handleSelectTest(mod)}
+                    onCloseExplorer={() => setBrainExplorerOpen(false)}
+                  />
+                </Suspense>
+              ) : (
+                <>
+                  {activeTest === 'tremor' && (
+                    <HandTremorAnalyzer
+                      onComplete={handleTestComplete}
+                      onCancel={() => navigateToTab('home')}
+                      screenLayer={checkLayer}
+                      onScreenLayerChange={setCheckLayer}
+                      showTechnicalDetails={isResearchView}
+                    />
+                  )}
+                  {activeTest === 'tapping' && (
+                    <FingerTappingAnalyzer
+                      onComplete={handleTestComplete}
+                      onCancel={() => navigateToTab('home')}
+                      screenLayer={checkLayer}
+                      onScreenLayerChange={setCheckLayer}
+                      showTechnicalDetails={isResearchView}
+                    />
+                  )}
+                  {activeTest === 'spiral' && (
+                    <SpiralDrawingAnalyzer
+                      onComplete={handleTestComplete}
+                      onCancel={() => navigateToTab('home')}
+                      themeMode={themeMode}
+                      screenLayer={checkLayer}
+                      onScreenLayerChange={setCheckLayer}
+                      showTechnicalDetails={isResearchView}
+                    />
+                  )}
+                  {activeTest === 'gait' && (
+                    <GaitAnalyzer
+                      onComplete={handleTestComplete}
+                      onCancel={() => navigateToTab('home')}
+                      screenLayer={checkLayer}
+                      onScreenLayerChange={setCheckLayer}
+                      showTechnicalDetails={isResearchView}
+                    />
+                  )}
+                  {activeTest === 'voice' && (
+                    <VoiceAnalyzer
+                      onComplete={handleTestComplete}
+                      onCancel={() => navigateToTab('home')}
+                      screenLayer={checkLayer}
+                      onScreenLayerChange={setCheckLayer}
+                      showTechnicalDetails={isResearchView}
+                    />
+                  )}
+                </>
               )}
             </div>
 

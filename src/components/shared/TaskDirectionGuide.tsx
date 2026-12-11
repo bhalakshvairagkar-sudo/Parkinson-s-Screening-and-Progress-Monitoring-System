@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight, BarChart2, BookOpen, CheckCircle2, Info, Volume2 } from 'lucide-react';
-import type { CheckModality } from '../../core/i18n/translations';
+import { CheckModality, TRANSLATIONS } from '../../core/i18n/translations';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useVoiceAssistant } from '../../core/speech/useVoiceAssistant';
 
@@ -49,16 +49,17 @@ export const TaskDirectionGuide: React.FC<TaskDirectionGuideProps> = ({
   showTechnicalDetails = false,
 }) => {
   const { t } = useTranslation();
-  const { speak } = useVoiceAssistant();
+  const { effectiveVoiceLanguage, speak } = useVoiceAssistant();
   const copy = t.modalities[modality];
   const img = GUIDE_IMAGES[modality];
 
   const handleReadSteps = () => {
+    const spokenCopy = TRANSLATIONS[effectiveVoiceLanguage].modalities[modality];
     const script = [
-      copy.simpleTitle,
-      copy.everydayDesc,
-      ...copy.steps,
-      copy.avoidTip ?? '',
+      spokenCopy.simpleTitle,
+      spokenCopy.everydayDesc,
+      ...spokenCopy.steps,
+      spokenCopy.avoidTip ?? '',
     ]
       .filter(Boolean)
       .join('. ');

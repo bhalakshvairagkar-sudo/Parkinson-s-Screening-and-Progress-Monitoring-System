@@ -8,6 +8,7 @@ import {
   selectBestCommandAlternative,
 } from '../../src/core/speech/commands.ts';
 import {
+  doesVoiceMatchLanguage,
   getInitialVoicePreferences,
   getPitchForVoice,
   resolveUtteranceLocale,
@@ -69,6 +70,13 @@ describe('Voice Assistance Engine: Pronunciation, Commands & Offline Personaliza
     assert.equal(parseVoiceCommand('aage badho please', 'hi').intent, 'continue');
     assert.equal(parseVoiceCommand('thamba', 'mr').intent, 'pause');
 
+    // Spoken language-switch instructions across EN, HI, and MR
+    assert.equal(parseVoiceCommand('Speak in Hindi please', 'en').intent, 'language_hi');
+    assert.equal(parseVoiceCommand('Switch to Marathi', 'en').intent, 'language_mr');
+    assert.equal(parseVoiceCommand('Speak in English', 'hi').intent, 'language_en');
+    assert.equal(parseVoiceCommand('हिंदी में बोलो', 'hi').intent, 'language_hi');
+    assert.equal(parseVoiceCommand('मराठीत सांगा', 'mr').intent, 'language_mr');
+
     // Guard against false substring matches and negations
     assert.equal(parseVoiceCommand('Open google settings', 'en').intent, null);
     assert.equal(parseVoiceCommand('Give good feedback', 'en').intent, null);
@@ -126,6 +134,9 @@ describe('Voice Assistance Engine: Pronunciation, Commands & Offline Personaliza
     const mrFemale = selectBestVoice(sampleVoices, 'mr', 'female', false);
     assert.equal(mrFemale?.lang, 'mr-IN');
     assert.equal(resolveUtteranceLocale(mrFemale, 'mr-IN'), 'mr-IN');
+    assert.equal(doesVoiceMatchLanguage(mrFemale, 'mr'), true);
+    assert.equal(doesVoiceMatchLanguage(enFemaleOffline, 'hi'), false);
+    assert.equal(doesVoiceMatchLanguage(enFemaleOffline, 'mr'), false);
     assert.equal(getPitchForVoice(mrFemale, 'male'), 0.88);
     assert.equal(getPitchForVoice(enFemaleOffline, 'female'), 1.0);
   });

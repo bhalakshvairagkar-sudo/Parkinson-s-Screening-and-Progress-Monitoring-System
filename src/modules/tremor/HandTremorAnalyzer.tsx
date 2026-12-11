@@ -7,6 +7,7 @@ import { ALGORITHM_VERSION, FEATURE_VERSION } from '../../engine/fusionEngine';
 import { getHandLandmarker } from '../../engine/mediapipe/visionService';
 import { predictTremorScore } from '../../engine/models/modalityMLModels';
 import { TaskDirectionGuide } from '../../components/shared/TaskDirectionGuide';
+import { TRANSLATIONS } from '../../core/i18n/translations';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useVoiceAssistant, useVoiceCommandHandler } from '../../core/speech/useVoiceAssistant';
 import type { VoiceCommandIntent } from '../../core/speech/commands';
@@ -35,7 +36,7 @@ export const HandTremorAnalyzer: React.FC<HandTremorAnalyzerProps> = ({
   showTechnicalDetails = false,
 }) => {
   const { t } = useTranslation();
-  const { preferences: voicePrefs, speak } = useVoiceAssistant();
+  const { preferences: voicePrefs, effectiveVoiceLanguage, speak } = useVoiceAssistant();
   const modCopy = t.modalities.tremor;
   const [internalLayer, setInternalLayer] = useState<'guide' | 'workspace'>('guide');
   const screenLayer = controlledLayer ?? internalLayer;
@@ -369,11 +370,11 @@ export const HandTremorAnalyzer: React.FC<HandTremorAnalyzerProps> = ({
       if (intent === 'start' && (phase === 'idle' || phase === 'completed')) {
         handleStart();
         if (voicePrefs.enabled) {
-          speak(modCopy.runningButton);
+          speak(TRANSLATIONS[effectiveVoiceLanguage].modalities.tremor.runningButton);
         }
       }
     },
-    [handleStart, modCopy.runningButton, phase, screenLayer, speak, voicePrefs.enabled]
+    [effectiveVoiceLanguage, handleStart, phase, screenLayer, speak, voicePrefs.enabled]
   );
 
   useVoiceCommandHandler(handleVoiceCommand);

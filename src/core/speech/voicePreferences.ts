@@ -187,3 +187,19 @@ export function resolveUtteranceLocale(
   }
   return fallbackLocale;
 }
+
+/**
+ * Verifies whether a candidate OS voice genuinely supports the target script/language family.
+ * Prevents binding an en-US/en-GB voice onto Hindi/Marathi Devanagari text when no hi/mr voice exists.
+ */
+export function doesVoiceMatchLanguage(
+  voice: SpeechVoiceLike | null,
+  language: LanguageCode
+): boolean {
+  if (!voice?.lang) return false;
+  const vLang = voice.lang.toLowerCase().replace('_', '-');
+  if (language === 'en') return vLang.startsWith('en');
+  if (language === 'hi') return vLang.startsWith('hi');
+  if (language === 'mr') return vLang.startsWith('mr') || vLang.startsWith('hi');
+  return false;
+}

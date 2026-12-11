@@ -25,9 +25,10 @@ interface VoiceAssistantBarProps {
 export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
   onSpeakCurrentScreen,
 }) => {
-  const { language, t } = useTranslation();
+  const { t } = useTranslation();
   const {
     preferences,
+    effectiveVoiceLanguage: activeVoiceLang,
     isSupportedSTT,
     offlineVoiceAvailable,
     isSpeaking,
@@ -44,7 +45,6 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
     pauseOrResume,
     repeat,
   } = useVoiceAssistant();
-  const activeVoiceLang = preferences.voiceLanguage ?? language;
   const device = useDeviceLayout();
   const isCompactBar = device.viewportClass === 'mobile' || device.isCompactHeight;
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
@@ -156,7 +156,9 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
               <button
                 key={opt.code}
                 type="button"
-                onClick={() => setVoiceLanguage(opt.code)}
+                onClick={() => {
+                  setVoiceLanguage(opt.code);
+                }}
                 className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                   activeVoiceLang === opt.code
                     ? 'bg-[#1B7890] text-white'

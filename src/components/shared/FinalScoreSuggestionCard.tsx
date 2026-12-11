@@ -72,7 +72,7 @@ export const FinalScoreSuggestionCard: React.FC<FinalScoreSuggestionCardProps> =
   onViewHistory,
 }) => {
   const { language } = useTranslation();
-  const { speak } = useVoiceAssistant();
+  const { effectiveVoiceLanguage, speak } = useVoiceAssistant();
 
   const guidance = buildScoreGuidanceFromAssessment({
     assessment,
@@ -80,6 +80,16 @@ export const FinalScoreSuggestionCard: React.FC<FinalScoreSuggestionCardProps> =
     activeV2Session,
     language,
   });
+
+  const spokenGuidance =
+    effectiveVoiceLanguage === language
+      ? guidance
+      : buildScoreGuidanceFromAssessment({
+          assessment,
+          fusionBundle,
+          activeV2Session,
+          language: effectiveVoiceLanguage,
+        });
 
   const palette = TONE_CLASSES[guidance.tone];
   const completedCount = Object.keys(assessment.modalityResults).length;
@@ -120,7 +130,7 @@ export const FinalScoreSuggestionCard: React.FC<FinalScoreSuggestionCardProps> =
 
         <button
           type="button"
-          onClick={() => speak(guidance.spokenSummary, { force: true })}
+          onClick={() => speak(spokenGuidance.spokenSummary, { force: true })}
           className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#0e1a2b] hover:bg-slate-50 dark:hover:bg-slate-800 text-[#102438] dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer print:hidden"
         >
           <Volume2 className="w-4 h-4 text-[#1B7890] dark:text-teal-400" />

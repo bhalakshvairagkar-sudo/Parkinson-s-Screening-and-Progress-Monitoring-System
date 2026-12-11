@@ -16,7 +16,10 @@ export type VoiceCommandIntent =
   | 'home'
   | 'help'
   | 'exit'
-  | 'next';
+  | 'next'
+  | 'language_en'
+  | 'language_hi'
+  | 'language_mr';
 
 export interface ParsedVoiceCommand {
   intent: VoiceCommandIntent | null;
@@ -125,6 +128,30 @@ const COMMAND_PHRASES: ReadonlyArray<{
       'help me', 'open help', 'help', 'guide', 'assist',
       'मदद करें', 'मदद', 'सहायता', 'गाइड', 'हेल्प',
       'मदत करा', 'मदत', 'मार्गदर्शन', 'madad', 'madat',
+    ],
+  },
+  {
+    intent: 'language_en',
+    keywords: [
+      'speak in english', 'switch to english', 'change language to english', 'change to english',
+      'english language', 'in english', 'english',
+      'अंग्रेजी में बोलो', 'अंग्रेजी', 'इंग्रजीत बोला', 'इंग्रजी',
+    ],
+  },
+  {
+    intent: 'language_hi',
+    keywords: [
+      'speak in hindi', 'switch to hindi', 'change language to hindi', 'change to hindi',
+      'hindi language', 'in hindi', 'hindi',
+      'हिंदी में बोलो', 'हिन्दी में बोलो', 'हिंदी में बताओ', 'हिंदी', 'हिन्दी', 'hindi mein bolo',
+    ],
+  },
+  {
+    intent: 'language_mr',
+    keywords: [
+      'speak in marathi', 'switch to marathi', 'change language to marathi', 'change to marathi',
+      'marathi language', 'in marathi', 'marathi',
+      'मराठी में बोलो', 'मराठीत बोला', 'मराठीत सांगा', 'मराठी', 'marathit bola',
     ],
   },
 ];

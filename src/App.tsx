@@ -51,7 +51,7 @@ import { applyThemeMode, getInitialThemeMode, ThemeMode } from './core/theme/the
 import { useDeviceLayout } from './core/responsive/useDeviceLayout';
 import { LanguageProvider } from './core/i18n/LanguageContext';
 import { useTranslation } from './core/i18n/useTranslation';
-import { formatTemplate } from './core/i18n/translations';
+import { formatTemplate, LanguageCode, TRANSLATIONS } from './core/i18n/translations';
 import { VoiceAssistantProvider } from './core/speech/VoiceAssistantContext';
 import { useVoiceAssistant, useVoiceCommandHandler } from './core/speech/useVoiceAssistant';
 import type { VoiceCommandIntent } from './core/speech/commands';
@@ -76,8 +76,8 @@ const InteractiveBrainExplorer = React.lazy(() =>
 
 function AppShell() {
   const platform = useMemo(() => createIntelligencePlatform(), []);
-  const { language, t } = useTranslation();
-  const { preferences: voicePrefs, speak } = useVoiceAssistant();
+  const { language, setLanguage, t } = useTranslation();
+  const { preferences: voicePrefs, effectiveVoiceLanguage, speak } = useVoiceAssistant();
   const device = useDeviceLayout();
   const needsBottomNavClearance = device.viewportClass === 'mobile' || device.isCompactHeight;
 
@@ -502,17 +502,18 @@ function AppShell() {
     handleSelectTest(TEST_ORDER[nextIdx]);
   }, [activeTest, handleSelectTest]);
 
-  // Spoken script generator for the active screen
+  // Spoken script generator for the active screen using active voice language
   const buildSpokenScript = useCallback((): string => {
+    const spokenT = TRANSLATIONS[effectiveVoiceLanguage];
     if (activeTab === 'home') {
-      return `${t.home.welcomeTitle}. ${t.home.welcomeSubtitle}. ${t.home.howItWorksSteps.join('. ')}`;
+      return `${spokenT.home.welcomeTitle}. ${spokenT.home.welcomeSubtitle}. ${spokenT.home.howItWorksSteps.join('. ')}`;
     }
     if (activeTab === 'test_battery') {
       if (brainExplorerOpen) {
-        const ui = BRAIN_EXPLORER_UI[language];
+        const ui = BRAIN_EXPLORER_UI[effectiveVoiceLanguage];
         return `${ui.explorerTitle}. ${ui.explorerSubtitle}`;
       }
-      const modCopy = t.modalities[activeTest];
+      const modCopy = spokenT.modalities[activeTest];
       if (checkLayer === 'guide') {
         return [modCopy.simpleTitle, modCopy.everydayDesc, ...modCopy.steps, modCopy.avoidTip]
           .filter(Boolean)
@@ -522,27 +523,35 @@ function AppShell() {
     }
     if (activeTab === 'dashboard') {
       if (!currentAssessment) {
-        return `${t.dashboard.noDataTitle}. ${t.dashboard.noDataDesc}`;
+        return `${spokenT.dashboard.noDataTitle}. ${spokenT.dashboard.noDataDesc}`;
       }
       const guidance = buildScoreGuidanceFromAssessment({
         assessment: currentAssessment,
         fusionBundle: activeV2Session?.fusionResult ?? null,
         activeV2Session,
-        language,
+        language: effectiveVoiceLanguage,
       });
-      return `${t.nav.progress}. ${guidance.spokenSummary}`;
+      return `${spokenT.nav.progress}. ${guidance.spokenSummary}`;
     }
     if (currentAssessment) {
       const guidance = buildScoreGuidanceFromAssessment({
         assessment: currentAssessment,
         fusionBundle: activeV2Session?.fusionResult ?? null,
         activeV2Session,
-        language,
+        language: effectiveVoiceLanguage,
       });
-      return `${t.nav.report}. ${guidance.spokenSummary}`;
+      return `${spokenT.nav.report}. ${guidance.spokenSummary}`;
     }
-    return `${t.nav.report}`;
-  }, [activeTab, activeTest, activeV2Session, brainExplorerOpen, checkLayer, currentAssessment, language, t]);
+    return `${spokenT.nav.report}`;
+  }, [
+    activeTab,
+    activeTest,
+    activeV2Session,
+    brainExplorerOpen,
+    checkLayer,
+    currentAssessment,
+    effectiveVoiceLanguage,
+  ]);
 
   const speakCurrentScreen = useCallback(() => {
     speak(buildSpokenScript(), { force: true });
@@ -569,10 +578,14 @@ function AppShell() {
     speak,
   ]);
 
-  // Global hands-free voice command router across Home, Checks, Guide -> Capture, Help, Back, Exit
+  // Global hands-free voice command router across Home, Checks, Guide -> Capture, Help, Back, Exit & Language
   const handleGlobalVoiceCommand = useCallback(
     (intent: VoiceCommandIntent) => {
-      if (intent === 'speak') {
+      if (intent === 'language_en' || intent === 'language_hi' || intent === 'language_mr') {
+        const nextLang: LanguageCode =
+          intent === 'language_hi' ? 'hi' : intent === 'language_mr' ? 'mr' : 'en';
+        setLanguage(nextLang);
+      } else if (intent === 'speak') {
         speakCurrentScreen();
       } else if (intent === 'home') {
         setHelpOpen(false);
@@ -602,6 +615,7 @@ function AppShell() {
       handleNextCheck,
       handleStartChecksFromHome,
       navigateToTab,
+      setLanguage,
       speakCurrentScreen,
     ]
   );

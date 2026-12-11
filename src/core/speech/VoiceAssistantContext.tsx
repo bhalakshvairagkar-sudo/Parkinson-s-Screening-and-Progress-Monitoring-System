@@ -8,6 +8,7 @@ import {
 import { formatSpeechText, splitSpeechChunks } from './pronunciation';
 import { VoiceAssistantContext, VoiceCommandListener } from './useVoiceAssistant';
 import {
+  doesVoiceMatchLanguage,
   getInitialVoicePreferences,
   getPitchForVoice,
   resolveUtteranceLocale,
@@ -17,6 +18,7 @@ import {
   VoiceGender,
   VoicePreferences,
 } from './voicePreferences';
+import { LanguageCode } from '../i18n/translations';
 import { useTranslation } from '../i18n/useTranslation';
 
 interface SpeechRecognitionAlternativeLike {
@@ -60,6 +62,9 @@ const INTERRUPT_INTENTS = new Set<VoiceCommandIntent>([
   'repeat',
   'home',
   'help',
+  'language_en',
+  'language_hi',
+  'language_mr',
 ]);
 
 function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null {
@@ -193,14 +198,29 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
     }
   }, [clearPlaybackTimers, isSupportedTTS]);
 
+  // Synchronize voice language whenever the user changes the UI screen language
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleUiLangChange = () => {
+      stopSpeaking();
+      updatePreferences({ voiceLanguage: null });
+    };
+    window.addEventListener('pi-ui-language-changed', handleUiLangChange);
+    return () => {
+      window.removeEventListener('pi-ui-language-changed', handleUiLangChange);
+    };
+  }, [stopSpeaking, updatePreferences]);
+
+  const effectiveVoiceLanguage: LanguageCode = preferences.voiceLanguage ?? language;
+
   const speak = useCallback(
-    (rawText: string, options?: { force?: boolean }) => {
+    (rawText: string, options?: { force?: boolean; language?: LanguageCode }) => {
       if (!rawText) return;
       lastSpokenTextRef.current = rawText;
 
       if (!preferences.enabled && !options?.force) return;
 
-      const effectiveLang = preferences.voiceLanguage ?? language;
+      const effectiveLang = options?.language ?? preferences.voiceLanguage ?? language;
       const formatted = formatSpeechText(rawText, effectiveLang);
       if (!formatted) return;
 
@@ -221,17 +241,18 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
         voicesRef.current.length > 0 ? voicesRef.current : synth.getVoices();
       const preferOffline =
         typeof navigator !== 'undefined' && navigator.onLine === false;
-      const chosenVoice = selectBestVoice(
+      const candidateVoice = selectBestVoice(
         liveVoices,
         effectiveLang,
         preferences.gender,
         preferOffline
       );
-      const targetLocale = resolveUtteranceLocale(
-        chosenVoice,
-        getSpeechRecognitionLocale(effectiveLang)
-      );
-      const targetPitch = getPitchForVoice(chosenVoice, preferences.gender);
+      const matchedVoice = doesVoiceMatchLanguage(candidateVoice, effectiveLang)
+        ? candidateVoice
+        : null;
+      const fallbackLocale = getSpeechRecognitionLocale(effectiveLang);
+      const targetLocale = resolveUtteranceLocale(matchedVoice, fallbackLocale);
+      const targetPitch = getPitchForVoice(matchedVoice, preferences.gender);
 
       const enqueueChunk = (idx: number) => {
         if (sessionId !== playbackSessionRef.current) return;
@@ -249,8 +270,8 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
         utterance.lang = targetLocale;
         utterance.rate = preferences.rate;
         utterance.pitch = targetPitch;
-        if (chosenVoice) {
-          utterance.voice = chosenVoice;
+        if (matchedVoice) {
+          utterance.voice = matchedVoice;
         }
 
         // Keep strong ref so Chromium GC cannot drop utterance & lose onend
@@ -453,6 +474,15 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
         pauseOnly();
       } else if (intent === 'resume') {
         pauseOrResume();
+      } else if (intent === 'language_en') {
+        stopSpeaking();
+        updatePreferences({ voiceLanguage: 'en' });
+      } else if (intent === 'language_hi') {
+        stopSpeaking();
+        updatePreferences({ voiceLanguage: 'hi' });
+      } else if (intent === 'language_mr') {
+        stopSpeaking();
+        updatePreferences({ voiceLanguage: 'mr' });
       }
       listenersRef.current.forEach((cb) => cb(intent, displayTranscript));
     };
@@ -521,6 +551,7 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
     preferences.voiceLanguage,
     repeat,
     speechSuspended,
+    stopSpeaking,
     updatePreferences,
   ]);
 
@@ -541,6 +572,7 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
     <VoiceAssistantContext.Provider
       value={{
         preferences,
+        effectiveVoiceLanguage,
         isSupportedTTS,
         isSupportedSTT,
         offlineVoiceAvailable,
@@ -555,7 +587,10 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
         setAutoSpeak: (auto) => updatePreferences({ autoSpeak: auto }),
         setGender: (gender: VoiceGender) => updatePreferences({ gender }),
         setRate: (rate: SpeechSpeed) => updatePreferences({ rate }),
-        setVoiceLanguage: (voiceLanguage) => updatePreferences({ voiceLanguage }),
+        setVoiceLanguage: (voiceLanguage) => {
+          stopSpeaking();
+          updatePreferences({ voiceLanguage });
+        },
         setListeningEnabled: (listeningEnabled) => {
           setSpeechError(null);
           updatePreferences({ listeningEnabled });

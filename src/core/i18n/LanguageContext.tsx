@@ -12,6 +12,9 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const setLanguage = (lang: LanguageCode) => {
     setLanguageState(lang);
     applyLanguage(lang);
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent<LanguageCode>('pi-ui-language-changed', { detail: lang }));
+    }
   };
 
   return (

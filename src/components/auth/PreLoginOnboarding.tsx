@@ -88,7 +88,7 @@ export const PreLoginOnboarding: React.FC<PreLoginOnboardingProps> = ({
 }) => {
   const { language, setLanguage, t } = useTranslation();
   const at = AUTH_TRANSLATIONS[language];
-  const { preferences: voicePrefs, setEnabled: setVoiceEnabled, setVoiceLanguage, setRate, speak } =
+  const { preferences: voicePrefs, effectiveVoiceLanguage, setEnabled: setVoiceEnabled, setVoiceLanguage, setRate, speak } =
     useVoiceAssistant();
 
   const [authTab, setAuthTab] = useState<'create' | 'signin'>('create');
@@ -145,6 +145,7 @@ export const PreLoginOnboarding: React.FC<PreLoginOnboardingProps> = ({
   const handleSelectLanguage = (code: LanguageCode) => {
     setLanguage(code);
     setPreferredVoiceLang(code);
+    setVoiceLanguage(code);
   };
 
   const handleSendOtp = () => {
@@ -181,7 +182,7 @@ export const PreLoginOnboarding: React.FC<PreLoginOnboardingProps> = ({
       }
       setErrors([]);
       setStep(2);
-      if (voiceAssistOn) speak(at.step2Title);
+      if (voiceAssistOn) speak(AUTH_TRANSLATIONS[effectiveVoiceLanguage].step2Title);
     } else if (step === 2) {
       const check = validateStep2Account({
         authMethod,
@@ -198,11 +199,11 @@ export const PreLoginOnboarding: React.FC<PreLoginOnboardingProps> = ({
       }
       setErrors([]);
       setStep(3);
-      if (voiceAssistOn) speak(at.step3Title);
+      if (voiceAssistOn) speak(AUTH_TRANSLATIONS[effectiveVoiceLanguage].step3Title);
     } else if (step === 3) {
       setErrors([]);
       setStep(4);
-      if (voiceAssistOn) speak(at.step4Title);
+      if (voiceAssistOn) speak(AUTH_TRANSLATIONS[effectiveVoiceLanguage].step4Title);
     }
   };
 
@@ -425,7 +426,10 @@ export const PreLoginOnboarding: React.FC<PreLoginOnboardingProps> = ({
                 const next = !voiceAssistOn;
                 setVoiceAssistOn(next);
                 setVoiceEnabled(next);
-                if (next) speak(`${at.pageTitle}. ${at.pageSubtitle}`, { force: true });
+                if (next) {
+                  const spokenAt = AUTH_TRANSLATIONS[effectiveVoiceLanguage];
+                  speak(`${spokenAt.pageTitle}. ${spokenAt.pageSubtitle}`, { force: true });
+                }
               }}
               className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 cursor-pointer ${
                 voiceAssistOn

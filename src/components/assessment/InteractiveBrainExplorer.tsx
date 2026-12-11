@@ -372,7 +372,7 @@ export const InteractiveBrainExplorer: React.FC<InteractiveBrainExplorerProps> =
   onCloseExplorer,
 }) => {
   const { language } = useTranslation();
-  const { speak } = useVoiceAssistant();
+  const { effectiveVoiceLanguage, speak } = useVoiceAssistant();
   const device = useDeviceLayout();
   const ui = BRAIN_EXPLORER_UI[language];
 
@@ -392,7 +392,8 @@ export const InteractiveBrainExplorer: React.FC<InteractiveBrainExplorerProps> =
   const regionCopy = regionSpec.copy[language];
 
   const handleSpeakRegion = () => {
-    const text = `${regionCopy.name}. ${regionCopy.functionTitle}. ${regionCopy.simpleExplanation} ${regionCopy.parkinsonsConnection}`;
+    const spokenCopy = regionSpec.copy[effectiveVoiceLanguage];
+    const text = `${spokenCopy.name}. ${spokenCopy.functionTitle}. ${spokenCopy.simpleExplanation} ${spokenCopy.parkinsonsConnection}`;
     speak(text, { force: true });
   };
 

@@ -7,6 +7,7 @@ import { ALGORITHM_VERSION, FEATURE_VERSION } from '../../engine/fusionEngine';
 import { getPoseLandmarker } from '../../engine/mediapipe/visionService';
 import { predictGaitScore } from '../../engine/models/modalityMLModels';
 import { TaskDirectionGuide } from '../../components/shared/TaskDirectionGuide';
+import { TRANSLATIONS } from '../../core/i18n/translations';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useVoiceAssistant, useVoiceCommandHandler } from '../../core/speech/useVoiceAssistant';
 import type { VoiceCommandIntent } from '../../core/speech/commands';
@@ -26,7 +27,7 @@ export const GaitAnalyzer: React.FC<GaitAnalyzerProps> = ({
   showTechnicalDetails = false,
 }) => {
   const { t } = useTranslation();
-  const { preferences: voicePrefs, speak } = useVoiceAssistant();
+  const { preferences: voicePrefs, effectiveVoiceLanguage, speak } = useVoiceAssistant();
   const modCopy = t.modalities.gait;
   const [internalLayer, setInternalLayer] = useState<'guide' | 'workspace'>('guide');
   const screenLayer = controlledLayer ?? internalLayer;
@@ -379,13 +380,15 @@ export const GaitAnalyzer: React.FC<GaitAnalyzerProps> = ({
       if (screenLayer !== 'workspace') return;
       if (intent === 'start' && phase === 'idle') {
         if (method === 'live_webcam' || videoPreviewUrl) {
-          if (voicePrefs.enabled) speak(modCopy.runningButton);
+          if (voicePrefs.enabled) {
+            speak(TRANSLATIONS[effectiveVoiceLanguage].modalities.gait.runningButton);
+          }
           startVideoInference();
         }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [method, modCopy.runningButton, phase, screenLayer, speak, videoPreviewUrl, voicePrefs.enabled]
+    [effectiveVoiceLanguage, method, phase, screenLayer, speak, videoPreviewUrl, voicePrefs.enabled]
   );
 
   useVoiceCommandHandler(handleVoiceCommand);

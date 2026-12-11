@@ -12,6 +12,7 @@ export type VoiceCommandListener = (intent: VoiceCommandIntent, rawTranscript: s
 
 export interface VoiceAssistantContextValue {
   preferences: VoicePreferences;
+  effectiveVoiceLanguage: LanguageCode;
   isSupportedTTS: boolean;
   isSupportedSTT: boolean;
   offlineVoiceAvailable: boolean;
@@ -29,7 +30,7 @@ export interface VoiceAssistantContextValue {
   setVoiceLanguage: (lang: LanguageCode | null) => void;
   setListeningEnabled: (listening: boolean) => void;
   setSpeechSuspended: (suspended: boolean) => void;
-  speak: (text: string, options?: { force?: boolean }) => void;
+  speak: (text: string, options?: { force?: boolean; language?: LanguageCode }) => void;
   repeat: () => void;
   pauseOrResume: () => void;
   stopSpeaking: () => void;
@@ -38,6 +39,7 @@ export interface VoiceAssistantContextValue {
 
 export const VoiceAssistantContext = createContext<VoiceAssistantContextValue>({
   preferences: DEFAULT_VOICE_PREFERENCES,
+  effectiveVoiceLanguage: 'en',
   isSupportedTTS: false,
   isSupportedSTT: false,
   offlineVoiceAvailable: false,

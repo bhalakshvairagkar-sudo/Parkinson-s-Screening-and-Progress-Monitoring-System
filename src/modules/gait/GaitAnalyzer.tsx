@@ -7,6 +7,14 @@ import { ALGORITHM_VERSION, FEATURE_VERSION } from '../../engine/fusionEngine';
 import { getPoseLandmarker } from '../../engine/mediapipe/visionService';
 import { predictGaitScore } from '../../engine/models/modalityMLModels';
 import { TaskDirectionGuide } from '../../components/shared/TaskDirectionGuide';
+import { CameraFacingToggle } from '../../components/shared/CameraFacingToggle';
+import {
+  CAMERA_UI_COPY,
+  CameraFacingMode,
+  openCameraWithFallback,
+  saveCameraFacing,
+  shouldMirrorCameraPreview,
+} from '../../core/camera/cameraFacing';
 import { TRANSLATIONS } from '../../core/i18n/translations';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useVoiceAssistant, useVoiceCommandHandler } from '../../core/speech/useVoiceAssistant';
@@ -26,7 +34,7 @@ export const GaitAnalyzer: React.FC<GaitAnalyzerProps> = ({
   onScreenLayerChange,
   showTechnicalDetails = false,
 }) => {
-  const { t } = useTranslation();
+  const { language, t } = useTranslation();
   const { preferences: voicePrefs, effectiveVoiceLanguage, speak } = useVoiceAssistant();
   const modCopy = t.modalities.gait;
   const [internalLayer, setInternalLayer] = useState<'guide' | 'workspace'>('guide');
@@ -47,6 +55,11 @@ export const GaitAnalyzer: React.FC<GaitAnalyzerProps> = ({
   const [qualityFlags, setQualityFlags] = useState<string[]>([]);
   const [confidence, setConfidence] = useState<number | null>(null);
   const [framesProcessed, setFramesProcessed] = useState(0);
+  const [cameraFacing, setCameraFacing] = useState<CameraFacingMode>('environment');
+  const [hasLiveCamera, setHasLiveCamera] = useState(false);
+  const [switchingCamera, setSwitchingCamera] = useState(false);
+  const [cameraNotice, setCameraNotice] = useState<string | null>(null);
+  const [videoAspect, setVideoAspect] = useState<number>(4 / 3);
 
   // Interactive Biomechanical Replay state
   const [analyzedSamples, setAnalyzedSamples] = useState<GaitFrameSample[]>([]);
@@ -95,30 +108,57 @@ export const GaitAnalyzer: React.FC<GaitAnalyzerProps> = ({
     }
   };
 
-  // Switch to live webcam mode
-  const handleSwitchToWebcam = async () => {
-    setMethod('live_webcam');
-    setArenaView('capture');
+  // Switch to live webcam mode (defaults to Back Camera on smartphones for full-body walking capture)
+  const openGaitCameraStream = async (requestedFacing: CameraFacingMode) => {
+    setSwitchingCamera(true);
+    setCameraNotice(null);
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((tr) => tr.stop());
+      streamRef.current = null;
+    }
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
-        audio: false,
-      });
-      streamRef.current = stream;
+      const opened = await openCameraWithFallback(requestedFacing);
+      streamRef.current = opened.stream;
+      setCameraFacing(opened.activeFacing);
+      setHasLiveCamera(true);
+      if (opened.fellBackToSingleCamera) {
+        setCameraNotice(CAMERA_UI_COPY[language].unavailableHint);
+      }
       if (videoRef.current) {
-        videoRef.current.srcObject = stream;
+        videoRef.current.srcObject = opened.stream;
         await videoRef.current.play();
+        if (videoRef.current.videoWidth > 0 && videoRef.current.videoHeight > 0) {
+          setVideoAspect(videoRef.current.videoWidth / videoRef.current.videoHeight);
+        }
       }
     } catch (err) {
       console.warn('Webcam for gait mode unavailable:', err);
+      setHasLiveCamera(false);
+    } finally {
+      setSwitchingCamera(false);
     }
+  };
+
+  const handleSwitchToWebcam = async () => {
+    setMethod('live_webcam');
+    setArenaView('capture');
+    await openGaitCameraStream(cameraFacing);
+  };
+
+  const handleToggleCameraFacing = async (nextFacing: CameraFacingMode) => {
+    saveCameraFacing(nextFacing);
+    setCameraFacing(nextFacing);
+    await openGaitCameraStream(nextFacing);
   };
 
   const handleSwitchToUpload = () => {
     setMethod('video_upload');
     setArenaView('capture');
+    setHasLiveCamera(false);
+    setCameraNotice(null);
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
     }
     if (videoRef.current) {
@@ -173,6 +213,14 @@ export const GaitAnalyzer: React.FC<GaitAnalyzerProps> = ({
       const ctx = canvas?.getContext('2d');
 
       if (ctx && canvas && video.readyState >= 2) {
+        if (
+          video.videoWidth > 0 &&
+          video.videoHeight > 0 &&
+          (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)
+        ) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+        }
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         // MediaPipe Pose detection
@@ -704,19 +752,43 @@ export const GaitAnalyzer: React.FC<GaitAnalyzerProps> = ({
               </label>
             )
           ) : (
-            <div className="relative w-full aspect-[4/3] max-h-[52dvh] min-h-[220px] sm:min-h-[280px] flex items-center justify-center rounded-xl overflow-hidden border border-slate-700 bg-slate-950">
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                className="w-full h-full object-contain"
-              />
-              <canvas
-                ref={canvasRef}
-                width={640}
-                height={480}
-                className="absolute inset-0 w-full h-full pointer-events-none"
-              />
+            <div className="relative w-full h-[clamp(200px,38dvh,420px)] flex items-center justify-center rounded-xl overflow-hidden border border-slate-700 bg-slate-950">
+              <div
+                className={`relative max-w-full max-h-full flex items-center justify-center ${
+                  shouldMirrorCameraPreview(cameraFacing) ? '-scale-x-100' : ''
+                }`}
+                style={{ aspectRatio: `${videoAspect}` }}
+              >
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  onLoadedMetadata={() => {
+                    if (videoRef.current?.videoWidth && videoRef.current?.videoHeight) {
+                      setVideoAspect(videoRef.current.videoWidth / videoRef.current.videoHeight);
+                    }
+                  }}
+                  className="w-full h-full object-cover"
+                />
+                <canvas
+                  ref={canvasRef}
+                  width={640}
+                  height={480}
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                />
+              </div>
+
+              {hasLiveCamera && (
+                <div className="absolute bottom-3 right-3 z-10">
+                  <CameraFacingToggle
+                    facing={cameraFacing}
+                    onToggle={handleToggleCameraFacing}
+                    disabled={phase === 'processing'}
+                    switching={switchingCamera}
+                    notice={cameraNotice}
+                  />
+                </div>
+              )}
             </div>
           )}
 

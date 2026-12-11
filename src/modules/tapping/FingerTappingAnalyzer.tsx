@@ -7,6 +7,15 @@ import { ALGORITHM_VERSION, FEATURE_VERSION } from '../../engine/fusionEngine';
 import { getHandLandmarker } from '../../engine/mediapipe/visionService';
 import { predictTappingScore } from '../../engine/models/modalityMLModels';
 import { TaskDirectionGuide } from '../../components/shared/TaskDirectionGuide';
+import { CameraFacingToggle } from '../../components/shared/CameraFacingToggle';
+import {
+  CAMERA_UI_COPY,
+  CameraFacingMode,
+  getInitialCameraFacing,
+  openCameraWithFallback,
+  saveCameraFacing,
+  shouldMirrorCameraPreview,
+} from '../../core/camera/cameraFacing';
 import { TRANSLATIONS } from '../../core/i18n/translations';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useVoiceAssistant, useVoiceCommandHandler } from '../../core/speech/useVoiceAssistant';
@@ -32,7 +41,7 @@ export const FingerTappingAnalyzer: React.FC<FingerTappingAnalyzerProps> = ({
   onScreenLayerChange,
   showTechnicalDetails = false,
 }) => {
-  const { t } = useTranslation();
+  const { language, t } = useTranslation();
   const { preferences: voicePrefs, effectiveVoiceLanguage, speak } = useVoiceAssistant();
   const modCopy = t.modalities.tapping;
   const [internalLayer, setInternalLayer] = useState<'guide' | 'workspace'>('guide');
@@ -52,6 +61,12 @@ export const FingerTappingAnalyzer: React.FC<FingerTappingAnalyzerProps> = ({
   const [hasCamera, setHasCamera] = useState(false);
   const [handDetected, setHandDetected] = useState(false);
   const [currentSeparation, setCurrentSeparation] = useState(0);
+  const [cameraFacing, setCameraFacing] = useState<CameraFacingMode>(() =>
+    getInitialCameraFacing('user')
+  );
+  const [switchingCamera, setSwitchingCamera] = useState(false);
+  const [cameraNotice, setCameraNotice] = useState<string | null>(null);
+  const [videoAspect, setVideoAspect] = useState<number>(4 / 3);
   const [modelType, setModelType] = useState<'ml_calibrated' | 'heuristic_baseline'>('ml_calibrated');
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -66,37 +81,53 @@ export const FingerTappingAnalyzer: React.FC<FingerTappingAnalyzerProps> = ({
   const detectedRecordedFramesRef = useRef<number>(0);
   const usedManualFallbackRef = useRef<boolean>(false);
 
-  // Initialize camera and MediaPipe Hand Landmarker only when entering Step 2 Workspace
+  // Initialize camera (front or back) and MediaPipe Hand Landmarker only when entering Step 2 Workspace
   useEffect(() => {
     if (screenLayer !== 'workspace') return;
     let isMounted = true;
 
     async function initCameraAndVision() {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
+
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
-          audio: false,
-        });
+        const opened = await openCameraWithFallback(cameraFacing);
 
         if (!isMounted) {
-          stream.getTracks().forEach((t) => t.stop());
+          opened.stream.getTracks().forEach((tr) => tr.stop());
           return;
         }
 
-        streamRef.current = stream;
+        streamRef.current = opened.stream;
         if (videoRef.current) {
-          videoRef.current.srcObject = stream;
+          videoRef.current.srcObject = opened.stream;
           await videoRef.current.play();
+          if (videoRef.current.videoWidth > 0 && videoRef.current.videoHeight > 0) {
+            setVideoAspect(videoRef.current.videoWidth / videoRef.current.videoHeight);
+          }
         }
         setHasCamera(true);
+        setSwitchingCamera(false);
+        if (opened.fellBackToSingleCamera) {
+          setCameraNotice(CAMERA_UI_COPY[language].unavailableHint);
+        } else {
+          setCameraNotice(null);
+        }
 
-        const landmarker = await getHandLandmarker();
-        if (isMounted) {
-          landmarkerRef.current = landmarker;
+        if (!landmarkerRef.current) {
+          const landmarker = await getHandLandmarker();
+          if (isMounted) {
+            landmarkerRef.current = landmarker;
+          }
         }
       } catch (err) {
         console.warn('Camera notice for tapping test:', err);
-        if (isMounted) setHasCamera(false);
+        if (isMounted) {
+          setHasCamera(false);
+          setSwitchingCamera(false);
+        }
       }
     }
 
@@ -105,12 +136,19 @@ export const FingerTappingAnalyzer: React.FC<FingerTappingAnalyzerProps> = ({
     return () => {
       isMounted = false;
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
       }
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [screenLayer]);
+  }, [cameraFacing, language, screenLayer]);
+
+  const handleToggleCameraFacing = (nextFacing: CameraFacingMode) => {
+    setSwitchingCamera(true);
+    setCameraNotice(null);
+    saveCameraFacing(nextFacing);
+    setCameraFacing(nextFacing);
+  };
 
   // Frame processing loop tracking thumb tip (4) and index tip (8)
   useEffect(() => {
@@ -123,6 +161,14 @@ export const FingerTappingAnalyzer: React.FC<FingerTappingAnalyzerProps> = ({
         const ctx = canvas.getContext('2d');
 
         if (ctx && video.readyState >= 2) {
+          if (
+            video.videoWidth > 0 &&
+            video.videoHeight > 0 &&
+            (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)
+          ) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+          }
           ctx.clearRect(0, 0, canvas.width, canvas.height);
 
           let separationPx = 0;
@@ -509,18 +555,30 @@ export const FingerTappingAnalyzer: React.FC<FingerTappingAnalyzerProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-center my-auto">
         {/* Left: Optical Pinch Caliper Arena */}
         <div className="md:col-span-6 relative bg-[#0c1624] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col items-center justify-center w-full h-[clamp(185px,36dvh,420px)] shadow-inner">
-          <video
-            ref={videoRef}
-            playsInline
-            muted
-            className={`w-full h-full object-contain ${hasCamera ? 'block' : 'hidden'}`}
-          />
-          <canvas
-            ref={canvasRef}
-            width={640}
-            height={480}
-            className="absolute inset-0 w-full h-full pointer-events-none"
-          />
+          <div
+            className={`relative max-w-full max-h-full flex items-center justify-center ${
+              hasCamera ? 'block' : 'hidden'
+            } ${shouldMirrorCameraPreview(cameraFacing) ? '-scale-x-100' : ''}`}
+            style={{ aspectRatio: `${videoAspect}` }}
+          >
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              onLoadedMetadata={() => {
+                if (videoRef.current?.videoWidth && videoRef.current?.videoHeight) {
+                  setVideoAspect(videoRef.current.videoWidth / videoRef.current.videoHeight);
+                }
+              }}
+              className="w-full h-full object-cover"
+            />
+            <canvas
+              ref={canvasRef}
+              width={640}
+              height={480}
+              className="absolute inset-0 w-full h-full pointer-events-none"
+            />
+          </div>
 
           {!hasCamera && (
             <div className="text-center p-6 space-y-4 max-w-sm z-10">
@@ -548,23 +606,35 @@ export const FingerTappingAnalyzer: React.FC<FingerTappingAnalyzerProps> = ({
 
           {/* Top HUD Overlay */}
           {hasCamera && (
-            <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
-              <div className="bg-slate-950/85 border border-slate-700/80 text-[11px] px-2.5 py-1 rounded-full flex items-center gap-1.5 backdrop-blur-md text-slate-100">
-                <span className={`w-2 h-2 rounded-full ${handDetected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`} />
-                {handDetected ? `${t.status.handFound} (${currentSeparation}px)` : t.status.showHand}
-              </div>
+            <>
+              <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                <div className="bg-slate-950/85 border border-slate-700/80 text-[11px] px-2.5 py-1 rounded-full flex items-center gap-1.5 backdrop-blur-md text-slate-100">
+                  <span className={`w-2 h-2 rounded-full ${handDetected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`} />
+                  {handDetected ? `${t.status.handFound} (${currentSeparation}px)` : t.status.showHand}
+                </div>
 
-              {/* Mini aperture gauge pill */}
-              <div className="bg-slate-950/85 border border-slate-700/80 px-2.5 py-1 rounded-full flex items-center gap-2 backdrop-blur-md">
-                <span className="text-[10px] text-slate-400 uppercase font-semibold">Gap</span>
-                <div className="w-16 h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-75 ${currentSeparation < 28 ? 'bg-emerald-400' : 'bg-cyan-400'}`}
-                    style={{ width: `${aperturePct}%` }}
-                  />
+                {/* Mini aperture gauge pill */}
+                <div className="bg-slate-950/85 border border-slate-700/80 px-2.5 py-1 rounded-full flex items-center gap-2 backdrop-blur-md">
+                  <span className="text-[10px] text-slate-400 uppercase font-semibold">Gap</span>
+                  <div className="w-16 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-75 ${currentSeparation < 28 ? 'bg-emerald-400' : 'bg-cyan-400'}`}
+                      style={{ width: `${aperturePct}%` }}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
+
+              <div className="absolute bottom-3 right-3 z-10">
+                <CameraFacingToggle
+                  facing={cameraFacing}
+                  onToggle={handleToggleCameraFacing}
+                  disabled={phase === 'recording'}
+                  switching={switchingCamera}
+                  notice={cameraNotice}
+                />
+              </div>
+            </>
           )}
 
           {/* Active Recording Overlay */}

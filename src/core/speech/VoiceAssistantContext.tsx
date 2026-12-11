@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { getSpeechRecognitionLocale, parseVoiceCommand, VoiceCommandIntent } from './commands';
-import { formatSpeechText } from './pronunciation';
+import {
+  getSpeechRecognitionLocale,
+  selectBestCommandAlternative,
+  SpeechAlternativeInput,
+  VoiceCommandIntent,
+} from './commands';
+import { formatSpeechText, splitSpeechChunks } from './pronunciation';
 import { VoiceAssistantContext, VoiceCommandListener } from './useVoiceAssistant';
 import {
   getInitialVoicePreferences,
   getPitchForVoice,
+  resolveUtteranceLocale,
   saveVoicePreferences,
   selectBestVoice,
   SpeechSpeed,
@@ -15,6 +21,7 @@ import { useTranslation } from '../i18n/useTranslation';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
+  confidence?: number;
 }
 
 interface SpeechRecognitionResultLike {
@@ -36,6 +43,7 @@ interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives?: number;
   onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
   onerror: ((ev: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
@@ -45,6 +53,14 @@ interface SpeechRecognitionLike {
 }
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+const INTERRUPT_INTENTS = new Set<VoiceCommandIntent>([
+  'pause',
+  'exit',
+  'repeat',
+  'home',
+  'help',
+]);
 
 function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null {
   if (typeof window === 'undefined') return null;
@@ -109,6 +125,29 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
   const listenersRef = useRef<Set<VoiceCommandListener>>(new Set());
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const isSpeakingRef = useRef(false);
+  const lastSpeechEndedAtRef = useRef<number>(0);
+  const voicesRef = useRef<SpeechSynthesisVoice[]>(voices);
+
+  useEffect(() => {
+    voicesRef.current = voices;
+  }, [voices]);
+
+  // Playback session & GC guard refs for reliable multi-sentence TTS queueing
+  const playbackSessionRef = useRef<number>(0);
+  const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speakDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const watchdogTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearPlaybackTimers = useCallback(() => {
+    if (speakDelayTimerRef.current !== null) {
+      clearTimeout(speakDelayTimerRef.current);
+      speakDelayTimerRef.current = null;
+    }
+    if (watchdogTimerRef.current !== null) {
+      clearTimeout(watchdogTimerRef.current);
+      watchdogTimerRef.current = null;
+    }
+  }, []);
 
   const updatePreferences = useCallback((patch: Partial<VoicePreferences>) => {
     setPreferences((prev) => {
@@ -118,27 +157,41 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
     });
   }, []);
 
-  // Load OS speechSynthesis voices dynamically
+  // Load OS speechSynthesis voices dynamically (handles delayed Chromium voice population)
   useEffect(() => {
     if (!isSupportedTTS) return;
     const synth = window.speechSynthesis;
     const handleVoicesChanged = () => {
-      setVoices(synth.getVoices());
+      const nextVoices = synth.getVoices();
+      if (nextVoices.length > 0) {
+        setVoices(nextVoices);
+      }
     };
     synth.addEventListener?.('voiceschanged', handleVoicesChanged);
+    const pollTimer =
+      voices.length === 0
+        ? setTimeout(() => {
+            const fetched = synth.getVoices();
+            if (fetched.length > 0) setVoices(fetched);
+          }, 250)
+        : null;
     return () => {
       synth.removeEventListener?.('voiceschanged', handleVoicesChanged);
+      if (pollTimer !== null) clearTimeout(pollTimer);
     };
-  }, [isSupportedTTS]);
+  }, [isSupportedTTS, voices.length]);
 
   const stopSpeaking = useCallback(() => {
+    playbackSessionRef.current += 1;
+    clearPlaybackTimers();
+    activeUtteranceRef.current = null;
     isSpeakingRef.current = false;
     setIsSpeaking(false);
     setIsPaused(false);
     if (isSupportedTTS) {
       window.speechSynthesis.cancel();
     }
-  }, [isSupportedTTS]);
+  }, [clearPlaybackTimers, isSupportedTTS]);
 
   const speak = useCallback(
     (rawText: string, options?: { force?: boolean }) => {
@@ -151,49 +204,125 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
       const formatted = formatSpeechText(rawText, effectiveLang);
       if (!formatted) return;
 
+      const chunks = splitSpeechChunks(formatted, 175);
+      if (chunks.length === 0) return;
+
       if (!isSupportedTTS) {
         playOfflineCueTone();
         return;
       }
 
       const synth = window.speechSynthesis;
-      synth.cancel();
+      const sessionId = ++playbackSessionRef.current;
+      clearPlaybackTimers();
+      activeUtteranceRef.current = null;
 
-      const utterance = new SpeechSynthesisUtterance(formatted);
-      utterance.lang = getSpeechRecognitionLocale(effectiveLang);
-      utterance.rate = preferences.rate;
-
+      const liveVoices =
+        voicesRef.current.length > 0 ? voicesRef.current : synth.getVoices();
+      const preferOffline =
+        typeof navigator !== 'undefined' && navigator.onLine === false;
       const chosenVoice = selectBestVoice(
-        voices,
+        liveVoices,
         effectiveLang,
         preferences.gender,
-        true
+        preferOffline
       );
-      if (chosenVoice) {
-        utterance.voice = chosenVoice;
+      const targetLocale = resolveUtteranceLocale(
+        chosenVoice,
+        getSpeechRecognitionLocale(effectiveLang)
+      );
+      const targetPitch = getPitchForVoice(chosenVoice, preferences.gender);
+
+      const enqueueChunk = (idx: number) => {
+        if (sessionId !== playbackSessionRef.current) return;
+        if (idx >= chunks.length) {
+          activeUtteranceRef.current = null;
+          isSpeakingRef.current = false;
+          lastSpeechEndedAtRef.current = Date.now();
+          setIsSpeaking(false);
+          setIsPaused(false);
+          return;
+        }
+
+        const chunkText = chunks[idx];
+        const utterance = new SpeechSynthesisUtterance(chunkText);
+        utterance.lang = targetLocale;
+        utterance.rate = preferences.rate;
+        utterance.pitch = targetPitch;
+        if (chosenVoice) {
+          utterance.voice = chosenVoice;
+        }
+
+        // Keep strong ref so Chromium GC cannot drop utterance & lose onend
+        activeUtteranceRef.current = utterance;
+
+        if (watchdogTimerRef.current !== null) {
+          clearTimeout(watchdogTimerRef.current);
+        }
+        watchdogTimerRef.current = setTimeout(() => {
+          if (sessionId !== playbackSessionRef.current) return;
+          activeUtteranceRef.current = null;
+          isSpeakingRef.current = false;
+          lastSpeechEndedAtRef.current = Date.now();
+          setIsSpeaking(false);
+          setIsPaused(false);
+        }, Math.max(12000, Math.round((chunkText.length * 140) / Math.max(0.5, preferences.rate))));
+
+        utterance.onstart = () => {
+          if (sessionId !== playbackSessionRef.current) return;
+          isSpeakingRef.current = true;
+          setIsSpeaking(true);
+          setIsPaused(false);
+          setSpeechError(null);
+        };
+
+        utterance.onend = () => {
+          if (watchdogTimerRef.current !== null) {
+            clearTimeout(watchdogTimerRef.current);
+            watchdogTimerRef.current = null;
+          }
+          if (sessionId !== playbackSessionRef.current) return;
+          enqueueChunk(idx + 1);
+        };
+
+        utterance.onerror = () => {
+          if (watchdogTimerRef.current !== null) {
+            clearTimeout(watchdogTimerRef.current);
+            watchdogTimerRef.current = null;
+          }
+          if (sessionId !== playbackSessionRef.current) return;
+          activeUtteranceRef.current = null;
+          isSpeakingRef.current = false;
+          lastSpeechEndedAtRef.current = Date.now();
+          setIsSpeaking(false);
+          setIsPaused(false);
+        };
+
+        synth.resume?.();
+        synth.speak(utterance);
+      };
+
+      // Chrome/Edge drops utterances if synth.speak runs synchronously right after synth.cancel()
+      const wasActive = synth.speaking || synth.pending;
+      if (wasActive) {
+        synth.cancel();
+        speakDelayTimerRef.current = setTimeout(() => {
+          speakDelayTimerRef.current = null;
+          enqueueChunk(0);
+        }, 45);
+      } else {
+        enqueueChunk(0);
       }
-      utterance.pitch = getPitchForVoice(chosenVoice, preferences.gender);
-
-      utterance.onstart = () => {
-        isSpeakingRef.current = true;
-        setIsSpeaking(true);
-        setIsPaused(false);
-        setSpeechError(null);
-      };
-      utterance.onend = () => {
-        isSpeakingRef.current = false;
-        setIsSpeaking(false);
-        setIsPaused(false);
-      };
-      utterance.onerror = () => {
-        isSpeakingRef.current = false;
-        setIsSpeaking(false);
-        setIsPaused(false);
-      };
-
-      synth.speak(utterance);
     },
-    [isSupportedTTS, language, preferences.enabled, preferences.gender, preferences.rate, preferences.voiceLanguage, voices]
+    [
+      clearPlaybackTimers,
+      isSupportedTTS,
+      language,
+      preferences.enabled,
+      preferences.gender,
+      preferences.rate,
+      preferences.voiceLanguage,
+    ]
   );
 
   const repeat = useCallback(() => {
@@ -203,6 +332,15 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
       playOfflineCueTone();
     }
   }, [speak]);
+
+  const pauseOnly = useCallback(() => {
+    if (!isSupportedTTS) return;
+    const synth = window.speechSynthesis;
+    if (synth.speaking || isSpeakingRef.current) {
+      synth.pause();
+      setIsPaused(true);
+    }
+  }, [isSupportedTTS]);
 
   const pauseOrResume = useCallback(() => {
     if (!isSupportedTTS) return;
@@ -223,7 +361,18 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
     };
   }, []);
 
-  // Hands-free SpeechRecognition loop
+  // Cleanup timers on unmount
+  useEffect(() => {
+    return () => {
+      playbackSessionRef.current += 1;
+      clearPlaybackTimers();
+      if (isSupportedTTS) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, [clearPlaybackTimers, isSupportedTTS]);
+
+  // Hands-free SpeechRecognition loop synchronized with preferred voiceLanguage & alternative ranking
   useEffect(() => {
     const RecognitionCtor = getSpeechRecognitionCtor();
     const shouldListen =
@@ -246,10 +395,13 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
     }
 
     let cancelled = false;
+    let restartTimer: ReturnType<typeof setTimeout> | null = null;
+    const recognitionLang = preferences.voiceLanguage ?? language;
     const recognition = new RecognitionCtor();
-    recognition.lang = getSpeechRecognitionLocale(language);
+    recognition.lang = getSpeechRecognitionLocale(recognitionLang);
     recognition.continuous = true;
     recognition.interimResults = false;
+    recognition.maxAlternatives = 3;
 
     recognition.onstart = () => {
       if (!cancelled) {
@@ -259,25 +411,50 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
     };
 
     recognition.onresult = (event) => {
-      if (cancelled || isSpeakingRef.current) return;
-      const latestResult = event.results[event.results.length - 1];
-      if (!latestResult || !latestResult[0]) return;
-      const transcript = latestResult[0].transcript.trim();
-      if (!transcript) return;
+      if (cancelled) return;
+      const idx = Math.max(0, Math.min(event.results.length - 1, event.resultIndex ?? event.results.length - 1));
+      const latestResult = event.results[idx];
+      if (!latestResult || latestResult.length === 0) return;
 
-      setLastHeardTranscript(transcript);
-      const parsed = parseVoiceCommand(transcript, language);
-      if (parsed.intent) {
-        setLastCommand(parsed.intent);
-        if (parsed.intent === 'repeat') {
-          repeat();
-        } else if (parsed.intent === 'pause') {
-          stopSpeaking();
-        } else if (parsed.intent === 'resume') {
-          pauseOrResume();
+      const alternatives: SpeechAlternativeInput[] = [];
+      for (let i = 0; i < latestResult.length; i++) {
+        const alt = latestResult[i];
+        if (alt?.transcript) {
+          alternatives.push({
+            transcript: alt.transcript,
+            confidence: alt.confidence,
+          });
         }
-        listenersRef.current.forEach((cb) => cb(parsed.intent!, transcript));
       }
+      if (alternatives.length === 0) return;
+
+      const match = selectBestCommandAlternative(alternatives, recognitionLang);
+      const displayTranscript = (match?.transcript ?? alternatives[0].transcript).trim();
+      if (!displayTranscript) return;
+
+      setLastHeardTranscript(displayTranscript);
+      if (!match || !match.parsed.intent) return;
+
+      const intent = match.parsed.intent;
+
+      // Suppress TTS speaker self-echo except explicit interrupt / playback-control intents
+      if (isSpeakingRef.current && !INTERRUPT_INTENTS.has(intent)) {
+        return;
+      }
+      const msSinceSpeechEnd = Date.now() - lastSpeechEndedAtRef.current;
+      if (!isSpeakingRef.current && msSinceSpeechEnd < 320 && !INTERRUPT_INTENTS.has(intent)) {
+        return;
+      }
+
+      setLastCommand(intent);
+      if (intent === 'repeat') {
+        repeat();
+      } else if (intent === 'pause') {
+        pauseOnly();
+      } else if (intent === 'resume') {
+        pauseOrResume();
+      }
+      listenersRef.current.forEach((cb) => cb(intent, displayTranscript));
     };
 
     recognition.onerror = (ev) => {
@@ -285,6 +462,11 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
         setSpeechError('Microphone permission needed for voice commands.');
         updatePreferences({ listeningEnabled: false });
+      } else if (ev.error === 'audio-capture') {
+        setSpeechError('No working microphone detected for voice commands.');
+        updatePreferences({ listeningEnabled: false });
+      } else if (ev.error === 'language-not-supported') {
+        setSpeechError('Selected voice recognition language is not supported by this browser.');
       } else if (ev.error === 'network') {
         setSpeechError('Offline: spoken guidance works offline; voice mic recognition needs browser speech connection.');
         updatePreferences({ listeningEnabled: false });
@@ -296,11 +478,16 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
         setIsListening(false);
         return;
       }
-      try {
-        recognition.start();
-      } catch {
-        setIsListening(false);
-      }
+      if (restartTimer !== null) clearTimeout(restartTimer);
+      restartTimer = setTimeout(() => {
+        restartTimer = null;
+        if (cancelled) return;
+        try {
+          recognition.start();
+        } catch {
+          setIsListening(false);
+        }
+      }, 260);
     };
 
     recognitionRef.current = recognition;
@@ -312,6 +499,10 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
 
     return () => {
       cancelled = true;
+      if (restartTimer !== null) {
+        clearTimeout(restartTimer);
+        restartTimer = null;
+      }
       setIsListening(false);
       try {
         recognition.onend = null;
@@ -323,12 +514,13 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
     };
   }, [
     language,
+    pauseOnly,
     pauseOrResume,
     preferences.enabled,
     preferences.listeningEnabled,
+    preferences.voiceLanguage,
     repeat,
     speechSuspended,
-    stopSpeaking,
     updatePreferences,
   ]);
 
@@ -360,11 +552,14 @@ export const VoiceAssistantProvider: React.FC<{ children: React.ReactNode }> = (
         lastCommand,
         speechError,
         setEnabled,
-        setAutoSpeak: (autoSpeak) => updatePreferences({ autoSpeak }),
+        setAutoSpeak: (auto) => updatePreferences({ autoSpeak: auto }),
         setGender: (gender: VoiceGender) => updatePreferences({ gender }),
         setRate: (rate: SpeechSpeed) => updatePreferences({ rate }),
         setVoiceLanguage: (voiceLanguage) => updatePreferences({ voiceLanguage }),
-        setListeningEnabled: (listeningEnabled) => updatePreferences({ listeningEnabled }),
+        setListeningEnabled: (listeningEnabled) => {
+          setSpeechError(null);
+          updatePreferences({ listeningEnabled });
+        },
         setSpeechSuspended,
         speak,
         repeat,

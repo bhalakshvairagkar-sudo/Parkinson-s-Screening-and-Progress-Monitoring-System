@@ -508,6 +508,10 @@ function AppShell() {
       return `${t.home.welcomeTitle}. ${t.home.welcomeSubtitle}. ${t.home.howItWorksSteps.join('. ')}`;
     }
     if (activeTab === 'test_battery') {
+      if (brainExplorerOpen) {
+        const ui = BRAIN_EXPLORER_UI[language];
+        return `${ui.explorerTitle}. ${ui.explorerSubtitle}`;
+      }
       const modCopy = t.modalities[activeTest];
       if (checkLayer === 'guide') {
         return [modCopy.simpleTitle, modCopy.everydayDesc, ...modCopy.steps, modCopy.avoidTip]
@@ -538,7 +542,7 @@ function AppShell() {
       return `${t.nav.report}. ${guidance.spokenSummary}`;
     }
     return `${t.nav.report}`;
-  }, [activeTab, activeTest, activeV2Session, checkLayer, currentAssessment, language, t]);
+  }, [activeTab, activeTest, activeV2Session, brainExplorerOpen, checkLayer, currentAssessment, language, t]);
 
   const speakCurrentScreen = useCallback(() => {
     speak(buildSpokenScript(), { force: true });
@@ -568,7 +572,9 @@ function AppShell() {
   // Global hands-free voice command router across Home, Checks, Guide -> Capture, Help, Back, Exit
   const handleGlobalVoiceCommand = useCallback(
     (intent: VoiceCommandIntent) => {
-      if (intent === 'home') {
+      if (intent === 'speak') {
+        speakCurrentScreen();
+      } else if (intent === 'home') {
         setHelpOpen(false);
         navigateToTab('home');
       } else if (intent === 'back') {
@@ -589,7 +595,15 @@ function AppShell() {
         handleNextCheck();
       }
     },
-    [activeTab, checkLayer, handleGoBack, handleNextCheck, handleStartChecksFromHome, navigateToTab]
+    [
+      activeTab,
+      checkLayer,
+      handleGoBack,
+      handleNextCheck,
+      handleStartChecksFromHome,
+      navigateToTab,
+      speakCurrentScreen,
+    ]
   );
 
   useVoiceCommandHandler(handleGlobalVoiceCommand);

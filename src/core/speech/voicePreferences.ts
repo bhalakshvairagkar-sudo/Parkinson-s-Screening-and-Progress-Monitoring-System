@@ -1,5 +1,5 @@
 /**
- * Voice Assistance Preferences, Offline Voice Selection & Personalization (Male / Female, Speed)
+ * Voice Assistance Preferences, Offline/Neural Voice Selection & Personalization
  */
 import type { LanguageCode } from '../i18n/translations';
 
@@ -77,12 +77,17 @@ export interface SpeechVoiceLike {
 
 const FEMALE_HINTS = [
   'female', 'woman', 'zira', 'samantha', 'victoria', 'karen', 'moira', 'tessa',
-  'heera', 'kalpana', 'swara', 'ananya', 'lekha', 'aarohi', 'neerja', 'google हिन्दी',
+  'heera', 'kalpana', 'swara', 'ananya', 'lekha', 'aarohi', 'neerja', 'aria',
+  'jenny', 'sonia', 'emma', 'kavya', 'veena', 'kanya', 'tara', 'google हिन्दी',
+  'google uk english female', 'google us english',
 ];
 const MALE_HINTS = [
   'male', 'man', 'david', 'mark', 'daniel', 'alex', 'rishi', 'ravi', 'hemant',
-  'madhur', 'prabhat', 'manohar',
+  'madhur', 'prabhat', 'manohar', 'guy', 'ryan', 'andrew', 'google uk english male',
 ];
+
+const HIGH_CLARITY_HINTS = ['natural', 'neural', 'online', 'google', 'aria', 'jenny', 'neerja', 'swara', 'aarohi', 'prabhat', 'madhur', 'samantha'];
+const LOW_CLARITY_HINTS = ['espeak', 'festival', 'mbrola', 'compact'];
 
 function matchesGenderHint(name: string, gender: VoiceGender): boolean {
   const lower = name.toLowerCase();
@@ -94,7 +99,8 @@ function matchesGenderHint(name: string, gender: VoiceGender): boolean {
 }
 
 /**
- * Selects the clearest available voice for EN/HI/MR with preference for gender & offline localService.
+ * Selects the clearest available voice for EN/HI/MR with accuracy scoring across
+ * locale fit, gender match, neural/natural clarity, and offline local fallback.
  */
 export function selectBestVoice<T extends SpeechVoiceLike>(
   voices: readonly T[],
@@ -112,7 +118,7 @@ export function selectBestVoice<T extends SpeechVoiceLike>(
       : ['en-in', 'en-us', 'en-gb', 'en'];
 
   let bestVoice: T | null = null;
-  let bestScore = -1;
+  let bestScore = Number.NEGATIVE_INFINITY;
 
   for (const voice of voices) {
     const vLang = voice.lang.toLowerCase().replace('_', '-');
@@ -120,16 +126,37 @@ export function selectBestVoice<T extends SpeechVoiceLike>(
     for (let i = 0; i < langChain.length; i++) {
       const target = langChain[i];
       if (vLang === target || vLang.startsWith(`${target}-`) || vLang.startsWith(target)) {
-        langScore = (langChain.length - i) * 20;
+        // Native language match strictly outranks cross-language script fallback (e.g. mr-IN > hi-IN > en-IN)
+        const isExactLangFamily =
+          (language === 'en' && vLang.startsWith('en')) ||
+          (language === 'hi' && vLang.startsWith('hi')) ||
+          (language === 'mr' && vLang.startsWith('mr'));
+        const isScriptFallback = language === 'mr' && vLang.startsWith('hi');
+        const familyBase = isExactLangFamily ? 95 : isScriptFallback ? 50 : 15;
+        langScore = familyBase + (langChain.length - i) * 6;
         break;
       }
     }
     if (langScore === 0) continue;
 
+    const lowerName = voice.name.toLowerCase();
     let score = langScore;
-    if (matchesGenderHint(voice.name, gender)) score += 12;
-    if (preferOffline && voice.localService) score += 8;
-    if (voice.name.toLowerCase().includes('natural')) score += 5;
+
+    if (matchesGenderHint(voice.name, gender)) {
+      score += 18;
+    } else if (matchesGenderHint(voice.name, gender === 'female' ? 'male' : 'female')) {
+      score -= 8;
+    }
+
+    if (preferOffline) {
+      score += voice.localService ? 26 : -10;
+    } else if (HIGH_CLARITY_HINTS.some((h) => lowerName.includes(h))) {
+      score += 16;
+    }
+
+    if (HIGH_CLARITY_HINTS.some((h) => lowerName.includes(h))) score += 4;
+    if (LOW_CLARITY_HINTS.some((h) => lowerName.includes(h))) score -= 22;
+    if (voice.default) score += 1;
 
     if (score > bestScore) {
       bestScore = score;
@@ -145,4 +172,18 @@ export function getPitchForVoice(voice: SpeechVoiceLike | null, gender: VoiceGen
     return 1.0;
   }
   return gender === 'female' ? 1.08 : 0.88;
+}
+
+/**
+ * Ensures utterance.lang agrees with the selected fallback voice's script/locale
+ * (for example, using hi-IN voice cleanly for Marathi Devanagari when no mr-IN voice is installed).
+ */
+export function resolveUtteranceLocale(
+  voice: SpeechVoiceLike | null,
+  fallbackLocale: string
+): string {
+  if (voice?.lang) {
+    return voice.lang;
+  }
+  return fallbackLocale;
 }

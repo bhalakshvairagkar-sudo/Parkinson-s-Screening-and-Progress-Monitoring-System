@@ -27,6 +27,7 @@ import { HelpModal } from './components/shared/HelpModal';
 import { ConsistentCheckHeader } from './components/shared/ConsistentCheckHeader';
 import { VoiceAssistantBar } from './components/shared/VoiceAssistantBar';
 import { PreLoginOnboarding } from './components/auth/PreLoginOnboarding';
+import { AboutPage, ABOUT_UI_COPY, TEAM_CONTRIBUTORS } from './components/about/AboutPage';
 
 import { HandTremorAnalyzer } from './modules/tremor/HandTremorAnalyzer';
 import { FingerTappingAnalyzer } from './modules/tapping/FingerTappingAnalyzer';
@@ -532,6 +533,11 @@ function AppShell() {
         language: effectiveVoiceLanguage,
       });
       return `${spokenT.nav.progress}. ${guidance.spokenSummary}`;
+    }
+    if (activeTab === 'about') {
+      const aboutUi = ABOUT_UI_COPY[effectiveVoiceLanguage];
+      const names = TEAM_CONTRIBUTORS.map((m) => m.name).join(', ');
+      return `${aboutUi.heroTitle}. ${aboutUi.heroSubtitle}. ${aboutUi.teamSectionTitle}: ${names}`;
     }
     if (currentAssessment) {
       const guidance = buildScoreGuidanceFromAssessment({
@@ -1161,14 +1167,35 @@ function AppShell() {
             )}
           </div>
         )}
+
+        {/* TAB 4: ABOUT & TEAM CONTRIBUTORS */}
+        {activeTab === 'about' && (
+          <AboutPage
+            onGoHome={() => navigateToTab('home')}
+            onGoBack={handleGoBack}
+            onStartChecks={() => handleStartChecksFromHome()}
+            onExploreBrain3D={() => handleOpenBrainExplorer()}
+            onOpenHelp={() => setHelpOpen(true)}
+          />
+        )}
       </main>
 
       {/* Compact Footer */}
       <footer className="bg-white dark:bg-[#08101b] border-t border-slate-200 dark:border-slate-800 py-1.5 pb-20 md:pb-1.5 text-center text-[11px] text-slate-600 dark:text-slate-400">
         <div className="w-full max-w-[1680px] mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-1">
-          <p className="font-medium text-[#102438] dark:text-slate-300">
-            {t.appName}
-          </p>
+          <div className="flex items-center gap-2">
+            <p className="font-medium text-[#102438] dark:text-slate-300">
+              {t.appName}
+            </p>
+            <span>•</span>
+            <button
+              type="button"
+              onClick={() => navigateToTab('about')}
+              className="font-semibold text-[#1B7890] dark:text-teal-300 hover:underline cursor-pointer"
+            >
+              {t.nav.about}
+            </button>
+          </div>
           <p className="text-[11px] text-slate-500">
             {t.disclaimer}
           </p>

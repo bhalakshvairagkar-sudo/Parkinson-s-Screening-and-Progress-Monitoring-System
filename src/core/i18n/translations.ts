@@ -68,6 +68,7 @@ export interface AppTranslations {
     checks: string;
     progress: string;
     report: string;
+    about: string;
     help: string;
     back: string;
     exitCheck: string;
@@ -195,6 +196,7 @@ const EN_TRANSLATIONS: AppTranslations = {
     checks: 'Health Checks',
     progress: 'My Progress',
     report: 'Summary Report',
+    about: 'About',
     help: 'Help',
     back: 'Back',
     exitCheck: 'Exit Check',
@@ -437,6 +439,7 @@ const HI_TRANSLATIONS: AppTranslations = {
     checks: 'स्वास्थ्य जांच',
     progress: 'मेरी प्रगति',
     report: 'रिपोर्ट',
+    about: 'हमारे बारे में',
     help: 'मदद',
     back: 'पीछे',
     exitCheck: 'जांच से बाहर जाएं',
@@ -679,6 +682,7 @@ const MR_TRANSLATIONS: AppTranslations = {
     checks: 'आरोग्य तपासण्या',
     progress: 'माझी प्रगती',
     report: 'अहवाल',
+    about: 'आमच्याविषयी',
     help: 'मदत',
     back: 'मागे',
     exitCheck: 'चाचणीतून बाहेर पडा',

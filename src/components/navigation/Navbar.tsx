@@ -19,6 +19,7 @@ import {
   Menu,
   X,
   Download,
+  Users,
 } from 'lucide-react';
 import type { ConsentRecord } from '../../core/types';
 import type { ThemeMode } from '../../core/theme/theme';
@@ -29,7 +30,7 @@ import { useVoiceAssistant } from '../../core/speech/useVoiceAssistant';
 import { useDeviceLayout } from '../../core/responsive/useDeviceLayout';
 import { usePwaInstall } from '../../core/pwa/installPrompt';
 
-export type AppTab = 'home' | 'test_battery' | 'dashboard' | 'report';
+export type AppTab = 'home' | 'test_battery' | 'dashboard' | 'report' | 'about';
 export type ViewMode = 'user' | 'reviewer';
 
 interface NavbarProps {
@@ -86,6 +87,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     },
     { id: 'dashboard', label: t.nav.progress, icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'report', label: t.nav.report, icon: <FileText className="w-4 h-4" /> },
+    { id: 'about', label: t.nav.about, icon: <Users className="w-4 h-4" /> },
   ];
 
   const handleMobileTabClick = (tab: AppTab) => {
@@ -440,7 +442,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           useCompactShell ? 'block' : 'md:hidden block'
         } fixed bottom-0 inset-x-0 z-50 bg-[#102438]/95 backdrop-blur-md border-t border-slate-700/80 safe-pb shadow-lg`}
       >
-        <div className="grid grid-cols-4 gap-1 px-1.5 py-1">
+        <div className="grid grid-cols-5 gap-1 px-1.5 py-1">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (

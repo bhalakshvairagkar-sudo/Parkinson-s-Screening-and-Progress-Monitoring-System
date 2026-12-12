@@ -103,15 +103,15 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={() => handleMobileTabClick('home')}
-            className="flex items-center gap-2 sm:gap-2.5 text-left hover:opacity-90 transition-opacity cursor-pointer min-w-0"
+            className="flex items-center gap-2 text-left hover:opacity-90 transition-opacity cursor-pointer shrink-0 min-w-0"
           >
             <img
               src="./logo.png"
               alt="Parkinson's Intelligence"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-contain shadow-md shadow-teal-950/40 shrink-0"
+              className="w-9 h-9 rounded-xl object-contain shadow-md shadow-teal-950/40 shrink-0"
             />
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-bold text-white tracking-tight truncate max-w-[115px] sm:max-w-none">
+            <div className="min-w-0 hidden sm:block lg:block">
+              <div className="text-xs font-bold text-white tracking-tight truncate max-w-[115px] xl:max-w-[165px]">
                 {t.appName}
               </div>
             </div>
@@ -121,14 +121,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           {!useCompactShell && (
             <nav
               aria-label="Primary sections"
-              className="hidden md:flex items-center gap-1 bg-[#091523] p-1 rounded-xl border border-slate-700/70 shrink-0"
+              className="hidden md:flex items-center gap-0.5 xl:gap-1 bg-[#091523] p-1 rounded-xl border border-slate-700/70 shrink-0"
             >
             {navItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`min-h-[36px] px-2 xl:px-3 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === item.id
                     ? 'bg-[#1B7890] text-white shadow'
                     : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
@@ -189,35 +189,38 @@ export const Navbar: React.FC<NavbarProps> = ({
               ) : (
                 <VolumeX className="w-4 h-4 text-slate-400" />
               )}
-              <span className="hidden lg:inline">{t.voiceAssist.toggleButton}</span>
+              <span className="hidden 2xl:inline">{t.voiceAssist.toggleButton}</span>
             </button>
 
             {/* Desktop Help, Theme, View Toggle & Account */}
-            <div className={`${useCompactShell ? 'hidden' : 'hidden md:flex'} items-center gap-1.5`}>
+            <div className={`${useCompactShell ? 'hidden' : 'hidden md:flex'} items-center gap-1 xl:gap-1.5`}>
               <button
                 type="button"
                 onClick={onOpenHelp}
-                className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/40 text-teal-100 transition-colors cursor-pointer"
+                aria-label={t.nav.help}
+                title={t.nav.help}
+                className="min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/40 text-teal-100 transition-colors cursor-pointer"
               >
                 <HelpCircle className="w-4 h-4 text-teal-300" />
-                <span>{t.nav.help}</span>
+                <span className="hidden 2xl:inline">{t.nav.help}</span>
               </button>
 
               <button
                 type="button"
                 onClick={onThemeToggle}
                 aria-label={themeMode === 'dark' ? t.nav.bright : t.nav.dark}
-                className="min-h-[40px] flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#091523] border border-slate-700/70 hover:border-teal-400/60 text-slate-100 transition-colors cursor-pointer"
+                title={themeMode === 'dark' ? t.nav.bright : t.nav.dark}
+                className="min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#091523] border border-slate-700/70 hover:border-teal-400/60 text-slate-100 transition-colors cursor-pointer"
               >
                 {themeMode === 'dark' ? (
                   <>
                     <Sun className="w-4 h-4 text-amber-300" />
-                    <span className="hidden xl:inline">{t.nav.bright}</span>
+                    <span className="hidden 2xl:inline">{t.nav.bright}</span>
                   </>
                 ) : (
                   <>
                     <Moon className="w-4 h-4 text-teal-300" />
-                    <span className="hidden xl:inline">{t.nav.dark}</span>
+                    <span className="hidden 2xl:inline">{t.nav.dark}</span>
                   </>
                 )}
               </button>
@@ -256,18 +259,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={onViewModeToggle}
-                className="min-h-[40px] flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#091523] border border-slate-700/70 hover:border-teal-400/50 transition-colors cursor-pointer"
+                aria-label={viewMode === 'user' ? t.nav.simpleView : t.nav.researchView}
+                className="min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#091523] border border-slate-700/70 hover:border-teal-400/50 transition-colors cursor-pointer"
                 title="Switch between everyday Simple View and detailed Research View"
               >
                 {viewMode === 'user' ? (
                   <>
                     <User className="w-4 h-4 text-teal-400" />
-                    <span className="hidden lg:inline text-slate-100">{t.nav.simpleView}</span>
+                    <span className="hidden 2xl:inline text-slate-100">{t.nav.simpleView}</span>
                   </>
                 ) : (
                   <>
                     <FlaskConical className="w-4 h-4 text-teal-300" />
-                    <span className="hidden lg:inline text-teal-300">{t.nav.researchView}</span>
+                    <span className="hidden 2xl:inline text-teal-300">{t.nav.researchView}</span>
                   </>
                 )}
               </button>
@@ -276,11 +280,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={() => void promptInstall()}
-                  className="min-h-[40px] flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/50 text-emerald-100 transition-colors cursor-pointer"
+                  className="min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/50 text-emerald-100 transition-colors cursor-pointer"
                   title="Install as App on this device"
                 >
                   <Download className="w-3.5 h-3.5 text-emerald-300" />
-                  <span className="hidden xl:inline">Install App</span>
+                  <span className="hidden 2xl:inline">Install App</span>
                 </button>
               )}
 
@@ -288,11 +292,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={onSignOut}
-                  className="min-h-[40px] flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-[#091523] border border-slate-700/70 hover:border-amber-400/60 text-slate-200 transition-colors cursor-pointer"
+                  aria-label={at.signOutBtn}
+                  className="min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#091523] border border-slate-700/70 hover:border-amber-400/60 text-slate-200 transition-colors cursor-pointer"
                   title={userName ? `${userName} — ${at.signOutBtn}` : at.signOutBtn}
                 >
                   <LogOut className="w-3.5 h-3.5 text-amber-300" />
-                  <span className="hidden xl:inline">{at.signOutBtn}</span>
+                  <span className="hidden 2xl:inline">{at.signOutBtn}</span>
                 </button>
               )}
             </div>
